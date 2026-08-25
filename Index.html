@@ -1,834 +1,1867 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="th">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ramyeon ssam - ระบบรับรูปพรินต์ลูกค้า</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            red: '#E53E3E',
-                            redDark: '#9B2C2C',
-                            redLight: '#FFF5F5',
-                            yellow: '#ECC94B',
-                            black: '#1A202C'
-                        }
-                    },
-                    fontFamily: {
-                        thai: ['Prompt', 'Kanit', 'sans-serif']
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- FontAwesome for Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Potato Zaap - สั่งซื้อออนไลน์</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #841719;
+      --primary-dark: #5f1012;
+      --accent: #d4af37;
+      --cream: #faf7f2;
+      --ink: #2c1810;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: "Noto Sans Thai", sans-serif; color: var(--ink); background-color: var(--cream); margin: 0; padding: 0; }
+    body.menu-open { overflow: hidden; }
+    .brand-font { font-family: "Noto Sans Thai", sans-serif; }
+    .food-card { transition: transform .25s ease, box-shadow .25s ease; }
+    .food-card:hover { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(132, 23, 25, .12); }
     
-    <!-- Firebase Realtime SDK -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    .btn-press {
+      transition: transform 0.15s ease, background-color 0.2s ease, width 0.3s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.95);
+    }
 
-    <style>
-        body {
-            font-family: 'Prompt', sans-serif;
-            background-color: #F7FAFC;
-        }
-        .bg-instagram {
-            background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
-        }
-        @keyframes scaleUp {
-            0% { transform: scale(0.8); opacity: 0; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        .animate-scale-up {
-            animation: scaleUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-        }
-        @keyframes checkmark {
-            0% { stroke-dashoffset: 100; }
-            100% { stroke-dashoffset: 0; }
-        }
-        .animate-checkmark {
-            stroke-dasharray: 100;
-            stroke-dashoffset: 100;
-            animation: checkmark 0.6s ease-in-out forwards 0.2s;
-        }
-    </style>
-</head>
-<body class="bg-gray-100 text-gray-800 min-h-screen flex flex-col justify-between">
+    .full-screen-page {
+      position: fixed;
+      inset: 0;
+      background: white;
+      z-index: 50;
+      overflow-y: auto;
+      display: none;
+    }
+    .full-screen-page.is-open {
+      display: flex;
+      flex-direction: column;
+    }
+    .focus-ring:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .menu-photo { aspect-ratio: 4 / 3; width: 100%; object-fit: cover; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
 
-    <!-- Top Navigation / Header -->
-    <header class="bg-brand-red text-white shadow-md sticky top-0 z-50">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center">
-            <div id="logoContainer" class="flex items-center space-x-2 cursor-pointer" onclick="switchView('customer')">
-                <div id="restaurantLogo" class="w-12 h-12 bg-white text-brand-red font-bold rounded-full flex items-center justify-center text-xs text-center border-2 border-brand-yellow shadow overflow-hidden p-1">
-                    <span id="logoText">LOGO<br>RAMYEON</span>
-                    <img id="logoImg" src="" alt="Ramyeon ssam Logo" class="hidden w-full h-full object-cover rounded-full">
-                </div>
-                <span class="font-bold text-xl tracking-wide hidden sm:inline">Ramyeon ssam</span>
-            </div>
+    #item-delete-modal.is-open,
+    #history-modal.is-open,
+    #notifications-modal.is-open,
+    #profile-modal.is-open {
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
 
-            <div class="flex items-center space-x-2">
-                <button id="navCustomerBtn" onclick="switchView('customer')" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-brand-red shadow">
-                    <i class="fa-solid fa-user mr-1"></i> ฝั่งลูกค้า
-                </button>
-                <button id="navAdminBtn" onclick="switchView('admin')" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-brand-redDark text-white hover:bg-black transition">
-                    <i class="fa-solid fa-user-shield mr-1"></i> ระบบแอดมิน
-                </button>
-            </div>
-        </div>
-    </header>
+    #toast-notification {
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      transform: translateY(-30px);
+      opacity: 0;
+      pointer-events: none;
+    }
+    #toast-notification.show {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
 
-    <!-- MAIN CONTENT CONTAINER -->
-    <main class="max-w-xl mx-auto w-full p-4 flex-grow">
+    @keyframes bellShake {
+      0% { transform: rotate(0); }
+      15% { transform: rotate(14deg); }
+      30% { transform: rotate(-14deg); }
+      45% { transform: rotate(10deg); }
+      60% { transform: rotate(-10deg); }
+      75% { transform: rotate(4deg); }
+      100% { transform: rotate(0); }
+    }
+    .bell-animate {
+      animation: bellShake 1s ease infinite;
+    }
 
-        <!-- 1. CUSTOMER SECTION -->
-        <section id="customerView" class="space-y-6">
-            <div id="customerFormView" class="space-y-6 animate-scale-up">
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-red-100 text-center">
-                    <h1 class="text-2xl font-bold text-brand-red mb-1">ระบบรับรูปพรินต์ลูกค้า</h1>
-                    <p class="text-sm text-gray-600 mb-4">ติดตามเพจ Facebook และ Instagram ค้นหา <span class="font-semibold text-brand-red">‘ramyeonssam’</span></p>
-                    
-                    <div class="grid grid-cols-2 gap-3">
-                        <a href="https://www.facebook.com/profile.php?id=61592560921596" target="_blank" onclick="trackSocialClick('facebook')" class="flex items-center justify-center space-x-2 bg-[#1877F2] text-white py-2.5 px-4 rounded-xl font-medium shadow hover:opacity-90 transition active:scale-95">
-                            <i class="fa-brands fa-facebook text-xl"></i>
-                            <div class="text-left text-xs leading-tight">
-                                <span class="block text-[10px] opacity-80">ติดตามเพจ</span>
-                                <span class="font-bold">Ramyeon ssam</span>
-                            </div>
-                        </a>
-                        <a href="https://www.instagram.com/ramyeonssam?igsh=b2kyMXJuNjZweGZw" target="_blank" onclick="trackSocialClick('instagram')" class="flex items-center justify-center space-x-2 bg-instagram text-white py-2.5 px-4 rounded-xl font-medium shadow hover:opacity-90 transition active:scale-95">
-                            <i class="fa-brands fa-instagram text-xl"></i>
-                            <div class="text-left text-xs leading-tight">
-                                <span class="block text-[10px] opacity-80">ติดตาม IG</span>
-                                <span class="font-bold">Ramyeon ssam</span>
-                            </div>
-                        </a>
-                    </div>
-                </div>
+    .swipe-item-wrapper {
+      position: relative;
+      overflow: hidden;
+      border-radius: 1rem;
+    }
+    .swipe-content {
+      position: relative;
+      background: white;
+      transition: transform 0.2s ease;
+      z-index: 2;
+    }
+    .swipe-actions {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: flex-end;
+      z-index: 1;
+    }
+    .delete-swipe-btn {
+      background-color: #841719;
+      color: white;
+      width: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
 
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-3">
-                    <label for="customerName" class="block font-bold text-gray-800 text-base">
-                        <span class="inline-block bg-brand-red text-white text-xs px-2 py-0.5 rounded-full mr-1">ขั้นตอนที่ 1</span>
-                        โปรดระบุชื่อลูกค้า <span class="text-brand-red">*</span>
-                    </label>
-                    <input type="text" id="customerName" placeholder="กรอกชื่อของคุณ (เช่น น้องซัมซัมยัง)" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-red outline-none transition text-base">
-                </div>
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .spinner-loader {
+      width: 24px;
+      height: 24px;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto;
+    }
+  </style>
+ </head>
+ <body class="min-h-screen flex flex-col pb-36">
+  <!-- Toast Notification -->
+  <div id="toast-notification" class="fixed top-20 inset-x-4 sm:max-w-md sm:mx-auto z-50 bg-amber-100 border border-amber-300 text-amber-900 px-5 py-3.5 rounded-2xl shadow-2xl font-bold text-sm sm:text-base flex items-center gap-3">
+   <i data-lucide="bell-ring" class="text-amber-600 shrink-0" width="20" height="20"></i>
+   <span id="toast-message">มีการแจ้งเตือนใหม่ถึงคุณ</span>
+  </div>
 
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-4">
-                    <div>
-                        <label class="block font-bold text-gray-800 text-base">
-                            <span class="inline-block bg-brand-red text-white text-xs px-2 py-0.5 rounded-full mr-1">ขั้นตอนที่ 2</span>
-                            อัปโหลดรูปภาพของคุณ <span class="text-brand-red">*</span>
-                        </label>
-                        <p class="text-xs text-gray-500 mt-1">รูปน้องหมา น้องแมว รูปคู่เพื่อน หวานใจ รูปวาดคาแรคเตอร์ตัวเอง หรือรูปอื่นๆ</p>
-                    </div>
-
-                    <div id="uploadBox" class="border-2 border-dashed border-red-200 rounded-2xl p-6 text-center bg-red-50/30 hover:bg-red-50/80 transition cursor-pointer relative" onclick="document.getElementById('fileInput').click()">
-                        <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleFileSelect(event)">
-                        
-                        <div id="uploadPrompt" class="space-y-2 py-4">
-                            <div class="w-16 h-16 bg-red-100 text-brand-red rounded-full flex items-center justify-center mx-auto text-2xl mb-2">
-                                <i class="fa-solid fa-cloud-arrow-up"></i>
-                            </div>
-                            <p class="font-semibold text-gray-700">แตะเพื่อเลือกรูปภาพ หรือ ถ่ายรูป</p>
-                            <p class="text-xs text-gray-400">รองรับไฟล์ JPG, PNG, WEBP (ขนาดไม่เกิน 10MB)</p>
-                        </div>
-
-                        <div id="previewContainer" class="hidden relative">
-                            <img id="imagePreview" src="" alt="Preview" class="max-h-64 mx-auto rounded-xl shadow-md border border-gray-200 object-contain">
-                            <div class="mt-4 flex justify-center space-x-3">
-                                <button type="button" onclick="event.stopPropagation(); removeSelectedImage();" class="px-3 py-1.5 bg-gray-200 hover:bg-red-100 text-red-600 rounded-lg text-xs font-semibold transition flex items-center">
-                                    <i class="fa-solid fa-trash mr-1"></i> ลบรูป
-                                </button>
-                                <button type="button" onclick="event.stopPropagation(); document.getElementById('fileInput').click();" class="px-3 py-1.5 bg-brand-red text-white rounded-lg text-xs font-semibold hover:bg-brand-redDark transition flex items-center">
-                                    <i class="fa-solid fa-arrows-rotate mr-1"></i> เปลี่ยนรูป
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="progressContainer" class="hidden space-y-1">
-                        <div class="flex justify-between text-xs text-gray-600 font-semibold">
-                            <span>กำลังอัปโหลด...</span>
-                            <span id="progressText">0%</span>
-                        </div>
-                        <div class="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
-                            <div id="progressBar" class="bg-brand-red h-2.5 rounded-full transition-all duration-200" style="width: 0%"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <button id="submitBtn" onclick="submitPhoto()" class="w-full bg-brand-red text-white py-4 rounded-2xl font-bold text-lg shadow-lg hover:bg-brand-redDark active:scale-95 transition duration-150 flex items-center justify-center space-x-2">
-                    <i class="fa-solid fa-paper-plane"></i>
-                    <span>ส่งรูปภาพ</span>
-                </button>
-            </div>
-
-            <div id="thankYouView" class="hidden bg-white rounded-2xl p-8 shadow-md border border-gray-100 text-center space-y-6 animate-scale-up">
-                <div class="w-24 h-24 mx-auto bg-green-100 rounded-full flex items-center justify-center p-2">
-                    <svg class="w-16 h-16 text-green-500" viewBox="0 0 52 52">
-                        <circle class="text-green-200" stroke-width="4" stroke="currentColor" fill="none" cx="26" cy="26" r="23"/>
-                        <path class="animate-checkmark text-green-500" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" d="M14 27l7 7 16-16"/>
-                    </svg>
-                </div>
-                <div>
-                    <h2 class="text-2xl font-bold text-gray-800 mb-2">ส่งรูปเรียบร้อยแล้ว</h2>
-                    <p class="text-gray-600 text-sm">ขอบคุณที่มาอุดหนุนนะค้าบ</p>
-                </div>
-                <div class="pt-4 border-t border-gray-100 space-y-4">
-                    <p class="text-xs text-gray-500">ติดตามข่าวสารใหม่ๆจากทางร้านได้ที่นี่</p>
-                    <div class="flex justify-center space-x-3">
-                        <a href="https://www.facebook.com/profile.php?id=61592560921596" target="_blank" onclick="trackSocialClick('facebook')" class="px-4 py-2 bg-[#1877F2] text-white rounded-xl text-xs font-semibold flex items-center shadow">
-                            <i class="fa-brands fa-facebook mr-1"></i> Facebook
-                        </a>
-                        <a href="https://www.instagram.com/ramyeonssam?igsh=b2kyMXJuNjZweGZw" target="_blank" onclick="trackSocialClick('instagram')" class="px-4 py-2 bg-instagram text-white rounded-xl text-xs font-semibold flex items-center shadow">
-                            <i class="fa-brands fa-instagram mr-1"></i> Instagram
-                        </a>
-                    </div>
-                    <button onclick="resetCustomerForm()" class="mt-6 inline-flex items-center text-brand-red font-semibold text-sm hover:underline">
-                        <i class="fa-solid fa-arrow-left mr-2"></i> กลับไปหน้าแรก
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- 2. ADMIN SECTION -->
-        <section id="adminView" class="hidden space-y-6">
-            <div id="adminLoginCard" class="bg-white rounded-2xl p-6 shadow-md border border-gray-100 max-w-sm mx-auto space-y-4 animate-scale-up">
-                <div class="text-center space-y-1">
-                    <div class="w-12 h-12 bg-brand-red/10 text-brand-red rounded-full flex items-center justify-center mx-auto text-xl mb-2">
-                        <i class="fa-solid fa-lock"></i>
-                    </div>
-                    <h2 class="text-xl font-bold text-gray-800">เข้าสู่ระบบแอดมิน</h2>
-                    <p class="text-xs text-gray-500">สำหรับเจ้าหน้าที่ร้าน Ramyeon ssam เท่านั้น</p>
-                </div>
-                <div class="space-y-3">
-                    <input type="password" id="adminPassword" placeholder="กรอกรหัสผ่าน" class="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-red outline-none text-center text-lg">
-                    <button onclick="loginAdmin()" class="w-full bg-brand-red text-white py-2.5 rounded-xl font-bold shadow hover:bg-brand-redDark transition">
-                        เข้าสู่ระบบ
-                    </button>
-                    <p id="loginError" class="text-xs text-red-500 text-center hidden">รหัสผ่านไม่ถูกต้อง!</p>
-                </div>
-            </div>
-
-            <div id="adminDashboard" class="hidden space-y-6">
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 space-y-4">
-                    <div class="flex justify-between items-center border-b pb-3">
-                        <h2 class="font-bold text-gray-800 text-lg flex items-center">
-                            <i class="fa-solid fa-chart-line text-brand-red mr-2"></i> ภาพรวมสถิติ
-                        </h2>
-                        <div class="flex items-center gap-2">
-                            <select id="statFilter" onchange="renderAdminStats()" class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 outline-none bg-gray-50 font-medium">
-                                <option value="all">ทั้งหมด</option>
-                                <option value="today">วันนี้</option>
-                                <option value="yesterday">เมื่อวาน</option>
-                                <option value="7days">7 วันล่าสุด</option>
-                            </select>
-                            <button onclick="logoutAdmin()" class="text-xs bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-600 px-3 py-1.5 rounded-lg font-semibold transition">
-                                <i class="fa-solid fa-right-from-bracket mr-1"></i> ออกจากระบบ
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-3 text-center">
-                        <div class="bg-red-50 p-3 rounded-xl border border-red-100">
-                            <p class="text-xs text-gray-500 font-medium">ลูกค้าทั้งหมด</p>
-                            <p id="statTotal" class="text-xl font-bold text-brand-red">0</p>
-                        </div>
-                        <div class="bg-blue-50 p-3 rounded-xl border border-blue-100">
-                            <p class="text-xs text-gray-500 font-medium">กด Facebook</p>
-                            <p id="statFB" class="text-xl font-bold text-blue-600">0</p>
-                        </div>
-                        <div class="bg-pink-50 p-3 rounded-xl border border-pink-100">
-                            <p class="text-xs text-gray-500 font-medium">กด Instagram</p>
-                            <p id="statIG" class="text-xl font-bold text-pink-600">0</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-gray-800 text-white p-4 rounded-2xl shadow space-y-3">
-                    <div class="flex justify-between items-center border-b border-gray-700 pb-2">
-                        <div class="text-xs">
-                            <p class="font-bold text-brand-yellow"><i class="fa-solid fa-link mr-1"></i> เครื่องมือแอดมิน & เชื่อมต่อ</p>
-                            <p class="text-gray-300">Google Drive / Google Sheets / โลโก้</p>
-                        </div>
-                        <button onclick="openSettingsModal()" class="px-3 py-1.5 bg-brand-red hover:bg-brand-redDark text-xs font-semibold rounded-lg transition">
-                            <i class="fa-solid fa-gear mr-1"></i> ตั้งค่าระบบ
-                        </button>
-                    </div>
-
-                    <div class="flex flex-wrap gap-2 pt-1">
-                        <button onclick="openExternalUrl('drive')" class="flex-1 min-w-[120px] bg-gray-700 hover:bg-gray-600 text-xs py-2 px-3 rounded-xl font-semibold flex items-center justify-center space-x-1 transition">
-                            <i class="fa-brands fa-google-drive text-green-400"></i>
-                            <span>Google Drive</span>
-                        </button>
-                        <button onclick="openExternalUrl('sheet')" class="flex-1 min-w-[120px] bg-gray-700 hover:bg-gray-600 text-xs py-2 px-3 rounded-xl font-semibold flex items-center justify-center space-x-1 transition">
-                            <i class="fa-solid fa-table text-emerald-400"></i>
-                            <span>Google Sheets</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="space-y-4">
-                    <div class="flex justify-between items-center">
-                        <h3 class="font-bold text-gray-800 text-base flex items-center">
-                            <i class="fa-solid fa-images text-brand-red mr-2"></i> รายการรูปภาพจากลูกค้า (Real-time)
-                        </h3>
-                        <span id="orderCountBadge" class="bg-brand-red text-white text-xs px-2.5 py-0.5 rounded-full font-bold">0 รายการ</span>
-                    </div>
-                    <div id="ordersList" class="space-y-4"></div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <footer class="bg-white border-t border-gray-200 py-4 text-center text-xs text-gray-500 mt-8">
-        <p>© 2026 Ramyeon ssam - All Rights Reserved</p>
-    </footer>
-
-    <!-- Modals -->
-    <div id="detailModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl space-y-4 p-6 animate-scale-up max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-lg text-gray-800">รายละเอียดคำขอ</h3>
-                <button onclick="closeDetailModal()" class="text-gray-400 hover:text-gray-600 text-xl"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div id="detailContent" class="space-y-3 text-sm"></div>
-            <button onclick="closeDetailModal()" class="w-full bg-gray-200 text-gray-700 py-2 rounded-xl font-semibold">ปิดหน้าต่าง</button>
-        </div>
+  <!-- Confirmation Modal for Item Removal -->
+  <div id="item-delete-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 opacity-0 invisible backdrop-blur-sm transition-all duration-300">
+   <div class="bg-white rounded-3xl p-8 max-w-sm w-full mx-4 shadow-2xl text-center space-y-6">
+    <div class="w-14 h-14 bg-red-100 text-[#841719] rounded-full flex items-center justify-center mx-auto text-xl font-bold">
+     <i data-lucide="trash-2" width="24" height="24"></i>
     </div>
-
-    <div id="settingsModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scale-up max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="font-bold text-lg text-gray-800">ตั้งค่าระบบ (Admin Settings)</h3>
-                <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-gray-600 text-xl"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="space-y-3 text-sm">
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Google Apps Script URL (ระบบหลังบ้าน)</label>
-                    <input type="url" id="settingGasUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-1 focus:ring-brand-red">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">ลิงก์ Google Drive Folder</label>
-                    <input type="url" id="settingDriveUrl" placeholder="ระบุลิงก์ Google Drive" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-1 focus:ring-brand-red">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">ลิงก์ Google Sheets</label>
-                    <input type="url" id="settingSheetUrl" placeholder="ระบุลิงก์ Google Sheets" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-1 focus:ring-brand-red">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">อัปโหลดไฟล์รูปภาพโลโก้ร้าน</label>
-                    <input type="file" id="settingLogoFile" accept="image/*" onchange="handleLogoUpload(event)" class="w-full text-xs text-gray-500 border rounded-xl p-2">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">หรือระบุ URL โลโก้ร้าน</label>
-                    <input type="url" id="settingLogoUrl" placeholder="https://example.com/logo.png" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-1 focus:ring-brand-red">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">เปลี่ยนรหัสผ่านแอดมิน</label>
-                    <input type="password" id="settingNewPass" placeholder="รหัสผ่านใหม่" class="w-full px-3 py-2 border rounded-xl outline-none focus:ring-1 focus:ring-brand-red">
-                </div>
-            </div>
-            <div class="pt-2 flex space-x-2">
-                <button onclick="saveAdminSettings()" class="flex-1 bg-brand-red text-white py-2.5 rounded-xl font-bold hover:bg-brand-redDark transition">
-                    บันทึกการเปลี่ยนแปลง
-                </button>
-            </div>
-        </div>
+    <h4 class="font-bold text-lg text-[#2c1810]">ต้องการนำรายการนี้ออกใช่ไหม?</h4>
+    <div class="flex gap-3 pt-2">
+     <button type="button" onclick="confirmRemoveItem(false)" class="flex-1 py-3.5 rounded-full bg-stone-100 text-stone-700 font-bold hover:bg-stone-200 transition-all btn-press">ไม่ใช่</button>
+     <button type="button" onclick="confirmRemoveItem(true)" class="flex-1 py-3.5 rounded-full bg-[#841719] text-white font-bold hover:bg-[#6e1315] transition-all btn-press">ใช่</button>
     </div>
+   </div>
+  </div>
 
-    <!-- JS APP LOGIC -->
-    <script>
-        let submissions = JSON.parse(localStorage.getItem('ramyeon_submissions') || '[]');
-        let adminSettings = JSON.parse(localStorage.getItem('ramyeon_settings') || JSON.stringify({
-            password: 'admin123',
-            gasUrl: '',
-            driveUrl: '',
-            sheetUrl: '',
-            logoUrl: ''
-        }));
+  <!-- Header -->
+  <header class="bg-[#841719] text-white shadow-lg border-b border-[#a33335] rounded-b-3xl">
+   <div class="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
+    <div onclick="openProfileModal()" class="flex items-center gap-3 cursor-pointer group">
+     <div class="w-11 h-11 rounded-full overflow-hidden border-2 border-white/30 shadow-inner bg-white/20 flex items-center justify-center shrink-0">
+      <img id="header-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=60" alt="Customer Profile" class="w-full h-full object-cover">
+     </div>
+     <div class="flex flex-col leading-tight">
+      <span class="text-xs font-light text-amber-100">สวัสดี</span>
+      <span class="brand-font text-base font-bold"><span id="header-name">คุณสมชาย ใจดี</span></span>
+     </div>
+    </div>
+    
+    <div class="flex items-center gap-3">
+     <button type="button" onclick="openNotificationsModal()" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all btn-press relative" aria-label="แจ้งเตือน">
+      <i data-lucide="bell" id="bell-icon" width="20" height="20"></i>
+      <span id="bell-badge" class="hidden absolute -top-1 -right-1 bg-amber-400 text-[#2c1810] text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow">0</span>
+     </button>
+    </div>
+   </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="mx-auto w-full max-w-5xl pt-8 pb-36 flex-1">
+   <!-- View 1: Main Catalog -->
+   <div id="view-main" class="view-section active">
+    <section class="px-4 sm:px-6">
+     <div class="mb-6 pb-2">
+      <h3 class="brand-font text-2xl sm:text-3xl font-bold text-[#2c1810]">เลือกรายการอาหาร</h3>
+     </div>
+
+     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+      <!-- Classic -->
+      <article class="food-card overflow-hidden rounded-2xl bg-white shadow-sm border border-stone-200 flex flex-col justify-between">
+       <div>
+        <div class="relative bg-stone-100 overflow-hidden">
+         <img src="https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&auto=format&fit=crop&q=60" alt="Classic Zaap Fries" class="menu-photo">
+         <button type="button" onclick="handleCardBadgeClick(event, 'classic')" id="btn-classic" class="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#841719] text-white shadow-lg hover:bg-[#6e1315] btn-press font-bold text-sm" aria-label="เลือกซอส Classic Zaap Fries">
+          <i data-lucide="plus" width="20" height="20"></i>
+         </button>
+        </div>
+        <div class="p-4">
+         <h4 class="brand-font font-bold text-lg text-[#2c1810] leading-snug">Classic Zaap Fries</h4>
+        </div>
+       </div>
+       <div class="p-4 pt-0 flex items-center justify-between mt-2">
+        <span class="text-2xl font-bold text-[#841719]">฿49</span>
+       </div>
+      </article>
+
+      <!-- Cheese -->
+      <article class="food-card overflow-hidden rounded-2xl bg-white shadow-sm border border-stone-200 flex flex-col justify-between">
+       <div>
+        <div class="relative bg-stone-100 overflow-hidden">
+         <img src="https://images.unsplash.com/photo-1630384060421-cb20d0e0649d?w=500&auto=format&fit=crop&q=60" alt="Cheese Lava Fries" class="menu-photo">
+         <button type="button" onclick="handleCardBadgeClick(event, 'cheese')" id="btn-cheese" class="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#841719] text-white shadow-lg hover:bg-[#6e1315] btn-press font-bold text-sm" aria-label="เลือกซอส Cheese Lava Fries">
+          <i data-lucide="plus" width="20" height="20"></i>
+         </button>
+        </div>
+        <div class="p-4">
+         <h4 class="brand-font font-bold text-lg text-[#2c1810] leading-snug">Cheese Lava Fries</h4>
+        </div>
+       </div>
+       <div class="p-4 pt-0 flex items-center justify-between mt-2">
+        <span class="text-2xl font-bold text-[#841719]">฿69</span>
+       </div>
+      </article>
+
+      <!-- Spicy -->
+      <article class="food-card overflow-hidden rounded-2xl bg-white shadow-sm border border-stone-200 flex flex-col justify-between">
+       <div>
+        <div class="relative bg-stone-100 overflow-hidden">
+         <img src="https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=500&auto=format&fit=crop&q=60" alt="Spicy Crunch Fries" class="menu-photo">
+         <button type="button" onclick="handleCardBadgeClick(event, 'spicy')" id="btn-spicy" class="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#841719] text-white shadow-lg hover:bg-[#6e1315] btn-press font-bold text-sm" aria-label="เลือกซอส Spicy Crunch Fries">
+          <i data-lucide="plus" width="20" height="20"></i>
+         </button>
+        </div>
+        <div class="p-4">
+         <h4 class="brand-font font-bold text-lg text-[#2c1810] leading-snug">Spicy Crunch Fries</h4>
+        </div>
+       </div>
+       <div class="p-4 pt-0 flex items-center justify-between mt-2">
+        <span class="text-2xl font-bold text-[#841719]">฿59</span>
+       </div>
+      </article>
+
+      <!-- Special -->
+      <article class="food-card overflow-hidden rounded-2xl bg-white shadow-sm border border-stone-200 flex flex-col justify-between">
+       <div>
+        <div class="relative bg-stone-100 overflow-hidden">
+         <img src="https://images.unsplash.com/photo-1585109649139-366815a0d713?w=500&auto=format&fit=crop&q=60" alt="Potato Zaap Special" class="menu-photo">
+         <button type="button" onclick="handleCardBadgeClick(event, 'special')" id="btn-special" class="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#841719] text-white shadow-lg hover:bg-[#6e1315] btn-press font-bold text-sm" aria-label="เลือกซอส Potato Zaap Special">
+          <i data-lucide="plus" width="20" height="20"></i>
+         </button>
+        </div>
+        <div class="p-4">
+         <h4 class="brand-font font-bold text-lg text-[#2c1810] leading-snug">Potato Zaap Special</h4>
+        </div>
+       </div>
+       <div class="p-4 pt-0 flex items-center justify-between mt-2">
+        <span class="text-2xl font-bold text-[#841719]">฿89</span>
+       </div>
+      </article>
+     </div>
+    </section>
+   </div>
+
+   <!-- View 2: Receipt & Active Order Page -->
+   <div id="view-receipt" class="view-section">
+    <section class="px-4 sm:px-6 max-w-xl mx-auto space-y-6 pb-36">
+     <div class="mb-2 pb-1 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+       <button type="button" id="back-to-main-btn" onclick="trySwitchToMain()" class="focus-ring btn-press flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 transition-all shadow-sm" aria-label="ย้อนกลับ">
+        <i data-lucide="arrow-left" width="20" height="20"></i>
+       </button>
+       <h3 class="brand-font text-2xl font-bold text-[#2c1810]">คำสั่งซื้อของคุณ</h3>
+      </div>
+      <button type="button" onclick="openHistoryModal()" class="text-xs font-bold text-[#841719] bg-stone-100 px-3.5 py-2 rounded-full border border-stone-200 flex items-center gap-1.5 shadow-sm btn-press cursor-pointer">
+       <i data-lucide="history" width="14" height="14"></i> ประวัติการสั่งซื้อ
+      </button>
+     </div>
+
+     <!-- Empty Order Box -->
+     <div id="no-active-order-box" class="bg-white p-8 rounded-3xl shadow-lg border border-stone-200 text-center space-y-4">
+      <div class="w-20 h-20 bg-amber-50 text-[#841719] rounded-full flex items-center justify-center mx-auto shadow-sm border border-amber-100">
+       <i data-lucide="receipt" width="36" height="36"></i>
+      </div>
+      <p class="text-stone-700 font-bold text-lg">ยังไม่มีรายการสั่งซื้อ</p>
+     </div>
+
+     <!-- Active Order Container -->
+     <div id="active-order-container" class="space-y-6 hidden">
+      <div id="bill-receipt-card" class="bg-white p-6 sm:p-8 rounded-3xl shadow-lg border border-stone-200 space-y-5 relative">
+       
+       <div class="absolute top-4 right-4 z-10 print-hide">
+        <button type="button" onclick="downloadBillImage()" class="text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 px-3 py-1.5 rounded-full transition-all btn-press flex items-center gap-1 shadow-sm">
+         <i data-lucide="download" width="14" height="14"></i> บันทึกบิล
+        </button>
+       </div>
+
+       <div class="flex flex-col items-center justify-center text-center space-y-3 pt-2">
+        <div class="w-28 h-28 rounded-full overflow-hidden flex items-center justify-center bg-transparent">
+         <img src="https://lh3.googleusercontent.com/d/1zL1GxpXdCdT4qW1MDSo2P1mYHaduIPLp=s220" alt="Logo" class="w-full h-full object-cover">
+        </div>
+        <h4 class="brand-font font-bold text-2xl text-[#841719] tracking-wide">Potato Zaap</h4>
+       </div>
+
+       <div id="receipt-status-section" class="flex justify-between items-start pb-3 border-b border-stone-100 text-xs gap-2 pt-1">
+        <span id="order-datetime-text" class="text-stone-400 font-medium">1 พ.ย. 2569 เวลา 12:00 น.</span>
+        <div id="order-status-badge" class="px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 shrink-0">รอยืนยันการชำระเงิน</div>
+       </div>
+
+       <div id="queue-display-section" class="text-center py-2 hidden">
+        <span class="text-xs font-semibold text-stone-500 uppercase tracking-wider block">คิวที่</span>
+        <span id="page-queue-number" class="text-6xl font-extrabold text-[#841719] tracking-wider block my-1">2</span>
+        <p id="queue-ahead-text" class="text-xs font-medium text-stone-600 mt-1">มี 3 คิวก่อนหน้า</p>
+       </div>
+
+       <div id="page-receipt-items" class="text-xs leading-relaxed space-y-2.5"></div>
+
+       <div id="receipt-qr-container" class="pt-4 border-t border-stone-100 text-center space-y-2">
+        <p class="text-xs font-bold text-stone-700">สแกน QR เพื่อชำระเงิน</p>
+        <div class="flex justify-center">
+         <div class="inline-block p-2 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden w-36 h-36 flex items-center justify-center">
+          <img src="https://lh3.googleusercontent.com/d/15iUCbrkEBeu1h2BfYR1QKTJF3FyjvqxL=s400" alt="QR PromptPay" class="w-full h-full object-contain">
+         </div>
+        </div>
+        <p class="text-[11px] font-bold text-[#841719] mt-1">กรุณาอัปโหลดสลิป เมื่อชำระเงินแล้ว</p>
+       </div>
+      </div>
+
+      <div id="payment-process-box" class="space-y-4">
+       <div class="bg-white p-6 rounded-3xl shadow-lg border border-stone-200 space-y-4">
+        <h4 class="font-bold text-sm text-[#841719] border-b border-stone-100 pb-2">อัปสลิปการโอนเงิน</h4>
         
-        let selectedFileData = null;
-        let socialClicksState = { facebook: null, instagram: null };
-        let isAdminLoggedIn = false;
-        let tempLogoBase64 = null;
-        let lastOrderCount = 0;
+        <div class="flex items-center justify-between bg-stone-50 p-3.5 rounded-2xl border border-stone-200">
+         <span class="text-xs text-stone-500 font-bold">ยอดที่ต้องชำระ</span>
+         <div class="flex items-center gap-3">
+          <span id="payment-amount-display" class="text-xl font-bold text-[#841719]">฿0</span>
+          <button type="button" onclick="copyPaymentAmount()" class="w-10 h-10 rounded-xl bg-white border border-stone-300 text-[#841719] hover:bg-stone-100 flex items-center justify-center shadow-sm btn-press" aria-label="คัดลอกยอดเงิน">
+           <i data-lucide="copy" width="18" height="18"></i>
+          </button>
+         </div>
+        </div>
 
-        const firebaseConfig = {
-            databaseURL: "https://ramyeon-ssam-default-rtdb.asia-southeast1.firebasedatabase.app"
-        };
-        let db = null;
-        try {
-            firebase.initializeApp(firebaseConfig);
-            db = firebase.database();
-        } catch(e) {}
+        <div>
+         <label class="block text-xs font-bold text-stone-700 mb-2">แนบหลักฐานการชำระเงิน</label>
+         <div class="relative w-full overflow-hidden rounded-xl border-2 border-dashed border-stone-300 hover:border-[#841719] bg-stone-50 transition-all p-3 text-center">
+          <input type="file" id="page-slip-file" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" onchange="previewFullSlip(event)">
+          <div class="flex items-center justify-center gap-2 py-2 text-stone-600 text-xs font-semibold">
+           <i data-lucide="upload" width="18" height="18" class="text-[#841719]"></i>
+           <span>เลือกไฟล์สลิปการโอนเงิน</span>
+          </div>
+         </div>
+        </div>
 
-        window.addEventListener('DOMContentLoaded', () => {
-            applyLogoSettings();
-            requestNotificationPermission();
-            listenRealtimeOrders();
-            checkAdminSession(); // ตรวจสอบ Session เมื่อเปิด/รีเฟรชหน้าจอ
-        });
+        <div id="page-slip-preview-container" class="mt-3 hidden relative">
+         <p class="text-xs font-bold text-stone-700 mb-2">ตัวอย่างสลิป:</p>
+         <div class="relative inline-block w-full">
+          <img id="page-slip-img-preview" src="" alt="Slip Preview" class="w-full h-auto max-h-96 object-contain rounded-2xl border border-stone-300 shadow-sm bg-stone-100 p-2">
+          <button type="button" onclick="removeSlipImage()" class="absolute top-4 right-4 bg-black/70 hover:bg-black text-white w-9 h-9 rounded-full flex items-center justify-center shadow-lg btn-press z-20 cursor-pointer" aria-label="ลบรูปสลิป">
+           <i data-lucide="x" width="18" height="18"></i>
+          </button>
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+    </section>
 
-        function checkAdminSession() {
-            const session = localStorage.getItem('ramyeon_admin_logged_in');
-            if (session === 'true') {
-                isAdminLoggedIn = true;
-            }
-        }
+    <aside id="receipt-action-bar" class="payment-bar-slide fixed inset-x-0 bottom-0 z-30 p-4 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-2xl hidden">
+     <div id="receipt-action-btns" class="mx-auto w-full max-w-3xl flex gap-3"></div>
+    </aside>
+   </div>
+  </main>
 
-        function requestNotificationPermission() {
-            if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
-                Notification.requestPermission();
-            }
-        }
+  <!-- History Modal -->
+  <div id="history-modal" class="full-screen-page fixed inset-0 z-50 bg-white opacity-0 invisible transition-all duration-300">
+   <div class="flex-1 overflow-y-auto flex flex-col p-6 sm:p-12 max-w-3xl mx-auto w-full justify-between pb-32">
+    <div>
+     <div class="mb-6 flex items-center justify-between gap-4">
+      <h3 class="brand-font text-2xl font-bold text-[#2c1810]">ประวัติการสั่งซื้อทั้งหมด</h3>
+      <button type="button" onclick="closeHistoryModal()" class="focus-ring btn-press flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 transition-all shadow-sm" aria-label="ปิดหน้าต่าง">
+       <i data-lucide="x" width="20" height="20"></i>
+      </button>
+     </div>
+     <div id="history-list-container" class="space-y-4 pr-1"></div>
+    </div>
+   </div>
+  </div>
 
-        function applyLogoSettings() {
-            const logoText = document.getElementById('logoText');
-            const logoImg = document.getElementById('logoImg');
+  <!-- Notifications Modal -->
+  <div id="notifications-modal" class="full-screen-page fixed inset-0 z-50 bg-white opacity-0 invisible transition-all duration-300">
+   <div class="flex-1 overflow-y-auto flex flex-col p-6 sm:p-12 max-w-3xl mx-auto w-full justify-between pb-32">
+    <div>
+     <div class="mb-6 flex items-center justify-between gap-4">
+      <h3 class="brand-font text-2xl font-bold text-[#2c1810] flex items-center gap-2">
+       <i data-lucide="bell" class="text-[#841719]" width="20" height="20"></i> การแจ้งเตือนทั้งหมด
+      </h3>
+      <button type="button" onclick="closeNotificationsModal()" class="focus-ring btn-press flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 transition-all shadow-sm" aria-label="ปิดหน้าต่าง">
+       <i data-lucide="x" width="20" height="20"></i>
+      </button>
+     </div>
+     <div id="notifications-list-container" class="space-y-3 pr-1"></div>
+    </div>
+   </div>
+  </div>
 
-            if (adminSettings.logoUrl) {
-                logoImg.src = adminSettings.logoUrl;
-                logoImg.classList.remove('hidden');
-                logoText.classList.add('hidden');
-            } else {
-                logoImg.classList.add('hidden');
-                logoText.classList.remove('hidden');
-            }
-        }
+  <!-- Floating Pill Navigation Bar -->
+  <nav id="bottom-nav-bar" class="fixed bottom-4 inset-x-0 z-40 flex justify-center px-4 pointer-events-none transition-transform duration-300">
+   <div class="bg-white/95 backdrop-blur-lg border border-stone-200/80 shadow-2xl rounded-full px-2 py-2 flex items-center gap-1 pointer-events-auto">
+    <button type="button" onclick="switchView('main')" id="nav-btn-main" class="flex items-center gap-2 px-4 py-2.5 rounded-full font-bold text-sm transition-all duration-300 btn-press bg-[#841719] text-white shadow-md">
+     <i data-lucide="home" width="18" height="18"></i>
+     <span>หน้าหลัก</span>
+    </button>
+    <button type="button" onclick="openCartModal()" id="nav-btn-cart" class="flex items-center gap-2 px-4 py-2.5 rounded-full font-bold text-sm transition-all duration-300 btn-press text-stone-600 hover:text-[#841719] relative">
+     <i data-lucide="shopping-bag" width="18" height="18"></i>
+     <span>ตะกร้า</span>
+     <span id="nav-cart-badge" class="hidden absolute -top-1 -right-1 bg-[#841719] text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow">0</span>
+    </button>
+    <button type="button" onclick="switchView('receipt')" id="nav-btn-receipt" class="flex items-center gap-2 px-4 py-2.5 rounded-full font-bold text-sm transition-all duration-300 btn-press text-stone-600 hover:text-[#841719]">
+     <i data-lucide="receipt" width="18" height="18"></i>
+     <span>คำสั่งซื้อ</span>
+    </button>
+    <button type="button" onclick="openProfileModal()" id="nav-btn-profile" class="flex items-center gap-2 px-4 py-2.5 rounded-full font-bold text-sm transition-all duration-300 btn-press text-stone-600 hover:text-[#841719]">
+     <i data-lucide="user" width="18" height="18"></i>
+     <span>โปรไฟล์</span>
+    </button>
+   </div>
+  </nav>
 
-        function switchView(viewName) {
-            const customerView = document.getElementById('customerView');
-            const adminView = document.getElementById('adminView');
-            const navCustomerBtn = document.getElementById('navCustomerBtn');
-            const navAdminBtn = document.getElementById('navAdminBtn');
+  <!-- Profile Modal -->
+  <div id="profile-modal" class="full-screen-page fixed inset-0 z-50 bg-white opacity-0 invisible transition-all duration-300">
+   <div class="flex-1 overflow-y-auto flex flex-col p-6 sm:p-12 max-w-3xl mx-auto w-full justify-between pb-32">
+    <div>
+     <div class="mb-6 flex items-center justify-between gap-4">
+      <h3 class="brand-font text-2xl font-bold text-[#2c1810]">ข้อมูลโปรไฟล์</h3>
+      <button type="button" onclick="closeProfileModal()" class="focus-ring btn-press flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 transition-all shadow-sm" aria-label="ปิดหน้าต่าง">
+       <i data-lucide="x" width="20" height="20"></i>
+      </button>
+     </div>
 
-            if (viewName === 'customer') {
-                customerView.classList.remove('hidden');
-                adminView.classList.add('hidden');
-                navCustomerBtn.className = "px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-brand-red shadow";
-                navAdminBtn.className = "px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-brand-redDark text-white hover:bg-black transition";
-            } else {
-                customerView.classList.add('hidden');
-                adminView.classList.remove('hidden');
-                navAdminBtn.className = "px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-brand-red shadow";
-                navCustomerBtn.className = "px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-brand-redDark text-white hover:bg-black transition";
+     <div class="space-y-6 max-w-md mx-auto w-full pt-4">
+      <div class="relative w-24 h-24 mx-auto group">
+       <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-[#841719]/20 shadow-inner bg-stone-100">
+        <img id="profile-modal-img" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=60" alt="Profile" class="w-full h-full object-cover">
+       </div>
+       <label class="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center text-white opacity-0 hover:opacity-100 transition-opacity cursor-pointer">
+        <i data-lucide="camera" width="24" height="24"></i>
+        <input type="file" accept="image/*" class="hidden" onchange="updateProfileAvatar(event)">
+       </label>
+      </div>
+      
+      <div class="space-y-4">
+       <div>
+        <label class="block text-sm font-bold text-stone-700 mb-1">ชื่อ-นามสกุล</label>
+        <input id="profile-name-input" type="text" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-4 py-3.5 text-base focus:bg-white focus:outline-none focus:border-[#841719]">
+       </div>
+       <div>
+        <label class="block text-sm font-bold text-stone-700 mb-1">เบอร์โทรศัพท์</label>
+        <input id="profile-phone-input" type="tel" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-4 py-3.5 text-base focus:bg-white focus:outline-none focus:border-[#841719]">
+       </div>
+       <div>
+        <label class="block text-sm font-bold text-stone-700 mb-1">ที่อยู่จัดส่ง</label>
+        <input id="profile-address-input" type="text" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-4 py-3.5 text-base focus:bg-white focus:outline-none focus:border-[#841719]">
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
 
-                if (isAdminLoggedIn) {
-                    document.getElementById('adminLoginCard').classList.add('hidden');
-                    document.getElementById('adminDashboard').classList.remove('hidden');
-                    renderAdminDashboard();
-                } else {
-                    document.getElementById('adminLoginCard').classList.remove('hidden');
-                    document.getElementById('adminDashboard').classList.add('hidden');
-                }
-            }
-        }
+   <aside class="fixed inset-x-0 bottom-0 z-30 p-4 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-2xl">
+    <div class="mx-auto w-full max-w-3xl flex gap-3">
+     <button type="button" onclick="closeProfileModal()" class="flex-1 py-4 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-base btn-press">
+      ยกเลิก
+     </button>
+     <button type="button" onclick="saveProfileChanges()" class="flex-[2] py-4 rounded-full bg-[#841719] hover:bg-[#6e1315] text-white font-bold text-base shadow-lg btn-press">
+      บันทึกข้อมูล
+     </button>
+    </div>
+   </aside>
+  </div>
 
-        function trackSocialClick(platform) {
-            const now = new Date().toISOString();
-            if (platform === 'facebook') socialClicksState.facebook = now;
-            else if (platform === 'instagram') socialClicksState.instagram = now;
-        }
+  <!-- Product Detail Full Screen Page -->
+  <div id="detail-modal" class="full-screen-page">
+   <div class="flex-1 overflow-y-auto flex flex-col bg-white">
+    <div class="absolute top-4 right-4 z-20">
+     <button type="button" onclick="closeDetail()" class="focus-ring btn-press flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/90 transition-all shadow-lg" aria-label="ปิดหน้าต่าง">
+      <i data-lucide="x" width="22" height="22"></i>
+     </button>
+    </div>
 
-        function handleFileSelect(event) {
-            const file = event.target.files[0];
-            if (!file) return;
+    <div class="relative bg-stone-900 shrink-0">
+     <img id="detail-image" src="" alt="" class="w-full h-72 sm:h-96 object-cover">
+    </div>
 
-            const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
-            if (!validTypes.includes(file.type)) {
-                alert('กรุณาเลือกไฟล์ภาพประเภท JPG, PNG หรือ WEBP เท่านั้น');
-                return;
-            }
+    <div class="p-6 sm:p-12 max-w-3xl mx-auto w-full flex flex-col gap-6 pb-48">
+     <div class="flex items-center justify-between gap-4">
+      <h3 id="detail-name" class="brand-font text-xl sm:text-3xl font-bold text-[#2c1810] text-left leading-tight">ชื่อเมนูสินค้า</h3>
+      <span id="detail-price" class="text-2xl sm:text-4xl font-bold text-[#841719] shrink-0">฿0</span>
+     </div>
 
-            if (file.size > 10 * 1024 * 1024) {
-                alert('ไฟล์ภาพมีขนาดใหญ่เกินไป (กรุณาเลือกไฟล์ขนาดไม่เกิน 10MB)');
-                return;
-            }
+     <p id="detail-desc" class="text-base sm:text-lg text-stone-600 leading-relaxed"></p>
 
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                selectedFileData = {
-                    name: generateSecureFileName(file.name),
-                    type: file.type,
-                    dataUrl: e.target.result
-                };
-                document.getElementById('imagePreview').src = e.target.result;
-                document.getElementById('uploadPrompt').classList.add('hidden');
-                document.getElementById('previewContainer').classList.remove('hidden');
-            };
-            reader.readAsDataURL(file);
-        }
+     <hr class="border-stone-200 my-2">
 
-        function removeSelectedImage() {
-            selectedFileData = null;
-            document.getElementById('fileInput').value = '';
-            document.getElementById('imagePreview').src = '';
-            document.getElementById('uploadPrompt').classList.remove('hidden');
-            document.getElementById('previewContainer').classList.add('hidden');
-        }
+     <div>
+      <div class="flex items-center justify-between mb-4">
+       <div>
+        <h4 class="font-bold text-lg sm:text-xl text-[#841719] uppercase tracking-wider">เลือกซอส</h4>
+        <p class="text-sm text-stone-500">เลือกได้หลายรายการตามความชอบ</p>
+       </div>
+       <span class="text-xs text-red-600 font-bold px-3.5 py-1.5 rounded-full bg-red-50 border border-red-200">เลือกได้มากกว่า 1</span>
+      </div>
+      
+      <div class="space-y-4" id="options-container">
+       <label class="flex items-center justify-between p-5 rounded-2xl bg-stone-50 border-2 border-stone-200 cursor-pointer hover:border-[#841719] transition-all shadow-sm">
+        <div class="flex items-center gap-4">
+         <input type="checkbox" id="no-sauce-chk" name="option" value="ไม่รับซอส" data-price="0" class="w-6 h-6 accent-[#841719]" onchange="toggleNoSauce(this)">
+         <span class="text-base sm:text-lg font-semibold text-[#2c1810]">ไม่รับซอส</span>
+        </div>
+       </label>
 
-        function generateSecureFileName(originalName) {
-            const ext = originalName.split('.').pop();
-            return `ramyeon_${Date.now()}_${Math.floor(Math.random() * 10000)}.${ext}`;
-        }
+       <label class="flex items-center justify-between p-5 rounded-2xl bg-stone-50 border-2 border-stone-200 cursor-pointer hover:border-[#841719] transition-all shadow-sm sauce-opt">
+        <div class="flex items-center gap-4">
+         <input type="checkbox" name="option" value="ซอสเนื้อไก่" data-price="15" class="w-6 h-6 accent-[#841719]" onchange="calculateDetailTotal()">
+         <span class="text-base sm:text-lg font-semibold text-[#2c1810]">ซอสเนื้อไก่</span>
+        </div>
+        <span class="text-base font-bold text-[#841719]">+฿15</span>
+       </label>
 
-        async function submitPhoto() {
-            const nameInput = document.getElementById('customerName').value.trim();
-            if (!nameInput) {
-                alert('กรุณากรอกชื่อของคุณก่อนส่งรูปภาพ');
-                document.getElementById('customerName').focus();
-                return;
-            }
-            if (!selectedFileData) {
-                alert('กรุณาเลือกรูปภาพที่ต้องการพิมพ์');
-                return;
-            }
+       <label class="flex items-center justify-between p-5 rounded-2xl bg-stone-50 border-2 border-stone-200 cursor-pointer hover:border-[#841719] transition-all shadow-sm sauce-opt">
+        <div class="flex items-center gap-4">
+         <input type="checkbox" name="option" value="ซอสชาโคลทมิฬ" data-price="10" class="w-6 h-6 accent-[#841719]" onchange="calculateDetailTotal()">
+         <span class="text-base sm:text-lg font-semibold text-[#2c1810]">ซอสชาโคลทมิฬ</span>
+        </div>
+        <span class="text-base font-bold text-[#841719]">+฿10</span>
+       </label>
 
-            const submitBtn = document.getElementById('submitBtn');
-            const progressContainer = document.getElementById('progressContainer');
-            const progressBar = document.getElementById('progressBar');
-            const progressText = document.getElementById('progressText');
+       <label class="flex items-center justify-between p-5 rounded-2xl bg-stone-50 border-2 border-stone-200 cursor-pointer hover:border-[#841719] transition-all shadow-sm sauce-opt">
+        <div class="flex items-center gap-4">
+         <input type="checkbox" name="option" value="ซอสชีส" data-price="5" class="w-6 h-6 accent-[#841719]" onchange="calculateDetailTotal()">
+         <span class="text-base sm:text-lg font-semibold text-[#2c1810]">ซอสชีส</span>
+        </div>
+        <span class="text-base font-bold text-[#841719]">+฿5</span>
+       </label>
 
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>กำลังส่งรูปภาพ…</span>`;
-            progressContainer.classList.remove('hidden');
+       <label class="flex items-center justify-between p-5 rounded-2xl bg-stone-50 border-2 border-stone-200 cursor-pointer hover:border-[#841719] transition-all shadow-sm sauce-opt">
+        <div class="flex items-center gap-4">
+         <input type="checkbox" name="option" value="ซอสมะเขือเทศ" data-price="5" class="w-6 h-6 accent-[#841719]" onchange="calculateDetailTotal()">
+         <span class="text-base sm:text-lg font-semibold text-[#2c1810]">ซอสมะเขือเทศ</span>
+        </div>
+        <span class="text-base font-bold text-[#841719]">+฿5</span>
+       </label>
 
-            let progress = 0;
-            const uploadInterval = setInterval(() => {
-                progress += 20;
-                progressBar.style.width = `${progress}%`;
-                progressText.innerText = `${progress}%`;
+       <label class="flex items-center justify-between p-5 rounded-2xl bg-stone-50 border-2 border-stone-200 cursor-pointer hover:border-[#841719] transition-all shadow-sm sauce-opt">
+        <div class="flex items-center gap-4">
+         <input type="checkbox" name="option" value="ซอสพริก" data-price="5" class="w-6 h-6 accent-[#841719]" onchange="calculateDetailTotal()">
+         <span class="text-base sm:text-lg font-semibold text-[#2c1810]">ซอสพริก</span>
+        </div>
+        <span class="text-base font-bold text-[#841719]">+฿5</span>
+       </label>
+      </div>
+     </div>
 
-                if (progress >= 100) {
-                    clearInterval(uploadInterval);
-                    finishSubmission(nameInput);
-                }
-            }, 100);
-        }
+     <hr class="border-stone-200 my-2">
 
-        async function finishSubmission(nameInput) {
-            const now = new Date();
-            const newSubmission = {
-                id: 'ORD-' + Date.now(),
-                customerName: nameInput,
-                imageData: selectedFileData.dataUrl,
-                fileName: selectedFileData.name,
-                date: now.toLocaleDateString('th-TH'),
-                time: now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
-                rawTimestamp: now.getTime(),
-                uploadTimestamp: now.toISOString(),
-                clickedFacebook: socialClicksState.facebook,
-                clickedInstagram: socialClicksState.instagram,
-                deviceInfo: navigator.userAgent.includes('Mobile') ? 'Mobile' : 'Desktop'
-            };
+     <div>
+      <div class="flex items-center justify-between mb-2">
+       <label for="item-note" class="text-base sm:text-lg font-bold text-stone-800">หมายเหตุถึงร้านค้า</label>
+       <span class="text-xs text-stone-400 border border-stone-200 bg-stone-100 px-3 py-1 rounded-full">ไม่จำเป็นต้องระบุ</span>
+      </div>
+      <input id="item-note" type="text" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-5 py-4 text-base focus:bg-white focus:outline-none focus:border-[#841719]" placeholder="ระบุรายละเอียดคำขอเพิ่มเติม">
+     </div>
 
-            if (db) {
-                db.ref('orders/' + newSubmission.id).set(newSubmission);
-            }
+     <div class="flex items-center justify-center gap-6 pt-8 pb-20">
+      <button type="button" onclick="changeQuantity(-1)" class="w-14 h-14 rounded-full bg-[#841719] text-white flex items-center justify-center font-bold text-2xl hover:bg-[#6e1315] btn-press shadow-md">-</button>
+      <span id="item-quantity" class="text-3xl font-bold w-12 text-center">1</span>
+      <button type="button" onclick="changeQuantity(1)" class="w-14 h-14 rounded-full bg-[#841719] text-white flex items-center justify-center font-bold text-2xl hover:bg-[#6e1315] btn-press shadow-md">+</button>
+     </div>
+    </div>
+   </div>
 
-            if (adminSettings.gasUrl) {
-                fetch(adminSettings.gasUrl, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        customerName: nameInput,
-                        fileName: selectedFileData.name,
-                        imageData: selectedFileData.dataUrl
-                    })
-                });
-            }
+   <div class="fixed bottom-0 inset-x-0 p-5 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-2xl">
+    <div class="max-w-3xl mx-auto">
+     <button type="button" id="submit-detail-btn" onclick="addToCartFromDetail()" disabled class="focus-ring btn-press flex w-full items-center justify-center rounded-full bg-stone-300 text-stone-500 px-6 py-4 font-bold shadow-md transition-all cursor-not-allowed">
+      <span id="detail-action-text" class="text-lg font-bold text-center">เพิ่มไปยังตะกร้า - ฿0</span>
+     </button>
+    </div>
+   </div>
+  </div>
 
-            document.getElementById('customerFormView').classList.add('hidden');
-            document.getElementById('thankYouView').classList.remove('hidden');
+  <!-- Cart / Order Summary Full Screen Page -->
+  <div id="order-modal" class="full-screen-page">
+   <div class="flex-1 overflow-y-auto flex flex-col bg-white p-6 sm:p-12 max-w-3xl mx-auto w-full justify-between pb-32">
+    <div>
+     <div class="mb-6 flex items-center justify-between gap-4 pb-4">
+      <div class="flex items-center gap-3">
+       <button type="button" onclick="closeCartModal()" class="focus-ring btn-press flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 transition-all shadow-sm" aria-label="ย้อนกลับ">
+        <i data-lucide="arrow-left" width="20" height="20"></i>
+       </button>
+       <div>
+        <h3 class="brand-font text-2xl sm:text-3xl font-bold text-[#2c1810]">สรุปคำสั่งซื้อ</h3>
+       </div>
+      </div>
+      <button type="button" onclick="closeCartModal(); switchView('main');" class="text-sm font-bold text-red-600 hover:text-red-800 bg-red-50 border border-red-200 px-4 py-2 rounded-full transition-all btn-press flex items-center gap-1.5 shadow-sm">
+       + เพิ่มรายการ
+      </button>
+     </div>
 
-            const submitBtn = document.getElementById('submitBtn');
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i><span>ส่งรูปภาพ</span>`;
-            document.getElementById('progressContainer').classList.add('hidden');
-        }
+     <div class="bg-stone-50 p-5 rounded-3xl border border-stone-200 mb-6 space-y-4">
+      <h4 class="font-bold text-base text-[#841719]">รายการสินค้าในตะกร้า</h4>
+      <div id="cart-items-list" class="space-y-3"></div>
 
-        function resetCustomerForm() {
-            document.getElementById('customerName').value = '';
-            removeSelectedImage();
-            socialClicksState = { facebook: null, instagram: null };
-            document.getElementById('thankYouView').classList.add('hidden');
-            document.getElementById('customerFormView').classList.remove('hidden');
-        }
+      <div class="pt-4 space-y-2 text-base border-t border-stone-200">
+       <div class="flex justify-between font-medium text-stone-700">
+        <span>รวมค่าอาหาร</span>
+        <span id="summary-subtotal" class="text-base font-normal text-stone-800">฿0</span>
+       </div>
+       <div class="flex justify-between font-medium text-stone-700 pb-1">
+        <span>ค่าจัดส่ง</span>
+        <span class="text-base font-normal text-stone-800">฿20</span>
+       </div>
+      </div>
+     </div>
 
-        function listenRealtimeOrders() {
-            if (!db) return;
-            db.ref('orders').on('value', (snapshot) => {
-                const data = snapshot.val();
-                if (data) {
-                    const list = Object.values(data).sort((a,b) => b.rawTimestamp - a.rawTimestamp);
-                    if (list.length > lastOrderCount && lastOrderCount !== 0 && isAdminLoggedIn) {
-                        triggerAdminAlert(list[0].customerName);
-                    }
-                    lastOrderCount = list.length;
-                    submissions = list;
-                    localStorage.setItem('ramyeon_submissions', JSON.stringify(submissions));
+     <div class="bg-stone-50 p-5 rounded-3xl border border-stone-200 mb-6 space-y-3">
+      <h4 class="font-bold text-base text-[#841719]">บริการจัดส่ง</h4>
+      <div onclick="openAddressPage()" class="flex items-center justify-between bg-white p-4 rounded-2xl border border-stone-200 cursor-pointer hover:border-[#841719] transition-all shadow-sm">
+       <div class="flex items-center gap-3">
+        <i data-lucide="map-pin" class="text-[#841719] shrink-0" width="20" height="20"></i>
+        <span id="display-address-title" class="font-bold text-sm text-[#2c1810]">123/45 ถนนสุขุมวิท แขวงคลองตัน เขตคลองเตย กรุงเทพฯ</span>
+       </div>
+       <i data-lucide="chevron-right" class="text-stone-400" width="20" height="20"></i>
+      </div>
+     </div>
+    </div>
+   </div>
 
-                    if (isAdminLoggedIn) {
-                        renderAdminDashboard();
-                    }
-                } else {
-                    submissions = [];
-                    if (isAdminLoggedIn) renderAdminDashboard();
-                }
-            });
-        }
+   <aside class="fixed inset-x-0 bottom-0 z-30 p-4 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-2xl">
+    <div class="mx-auto w-full max-w-3xl flex flex-col gap-3">
+     <div class="flex justify-between items-center px-1">
+      <span class="font-bold text-lg text-stone-800">รวมทั้งหมด</span>
+      <span id="summary-grandtotal" class="text-2xl font-bold text-[#841719]">฿20</span>
+     </div>
+     
+     <button type="button" id="cart-submit-btn" onclick="triggerCartOrderSubmit()" class="focus-ring btn-press w-full rounded-full bg-[#841719] hover:bg-[#6e1315] text-white py-4 font-bold text-base shadow-lg transition-all duration-300 overflow-hidden relative flex items-center justify-center">
+      <span id="cart-submit-text">ยืนยันการสั่งซื้อ</span>
+     </button>
+    </div>
+   </aside>
+  </div>
 
-        function triggerAdminAlert(customerName) {
-            try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const osc = ctx.createOscillator();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(440, ctx.currentTime);
-                osc.frequency.setValueAtTime(880, ctx.currentTime + 0.2);
-                osc.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.5);
-            } catch (e) { }
+  <!-- Address Page -->
+  <div id="address-page" class="full-screen-page">
+   <div class="flex-1 overflow-y-auto flex flex-col bg-white p-6 sm:p-12 max-w-3xl mx-auto w-full justify-between pb-32">
+    <div>
+     <div class="mb-6 flex items-center justify-between gap-4 pb-4 border-b border-stone-200">
+      <div class="flex items-center gap-3">
+       <button type="button" onclick="closeAddressPage()" class="focus-ring btn-press flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 transition-all shadow-sm" aria-label="ย้อนกลับ">
+        <i data-lucide="arrow-left" width="20" height="20"></i>
+       </button>
+       <h3 class="brand-font text-2xl font-bold text-[#2c1810]">ข้อมูลที่อยู่จัดส่ง</h3>
+      </div>
+     </div>
 
-            if ("vibrate" in navigator) {
-                navigator.vibrate([200, 100, 200]);
-            }
+     <div class="space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+       <div>
+        <label class="block text-sm font-bold text-stone-700 mb-1.5">ชื่อ-นามสกุล</label>
+        <input id="addr-name" type="text" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-4 py-3.5 text-base focus:bg-white focus:outline-none focus:border-[#841719]" placeholder="ชื่อ นามสกุล" oninput="validateAddressForm()">
+       </div>
+       <div>
+        <label class="block text-sm font-bold text-stone-700 mb-1.5">เบอร์โทรศัพท์</label>
+        <input id="addr-phone" type="tel" inputmode="numeric" pattern="[0-9]*" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-4 py-3.5 text-base focus:bg-white focus:outline-none focus:border-[#841719]" placeholder="0891234567" oninput="validateAddressForm()">
+       </div>
+      </div>
+      <div>
+       <label class="block text-sm font-bold text-stone-700 mb-1.5">ที่อยู่</label>
+       <input id="addr-location" type="text" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-4 py-3.5 text-base focus:bg-white focus:outline-none focus:border-[#841719]" placeholder="บ้านเลขที่, ถนน, แขวง, เขต">
+      </div>
+      <div>
+       <label class="block text-sm font-bold text-stone-700 mb-1.5">Google Maps (ปักหมุด)</label>
+       <input id="addr-map" type="text" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-4 py-3.5 text-base focus:bg-white focus:outline-none focus:border-[#841719]" placeholder="ลิงก์ Google Maps หรือ พิกัด">
+      </div>
+      <div>
+       <label class="block text-sm font-bold text-stone-700 mb-1.5">รายละเอียดเพิ่มเติม</label>
+       <input id="addr-note" type="text" class="w-full rounded-2xl border-2 border-stone-300 bg-stone-50 px-4 py-3.5 text-base focus:bg-white focus:outline-none focus:border-[#841719]" placeholder="เช่น หลังคาแดง, ตึก A ชั้น 2">
+      </div>
+     </div>
+    </div>
+   </div>
 
-            if ("Notification" in window && Notification.permission === "granted") {
-                new Notification("มีลูกค้าส่งรูปใหม่เข้ามา!", {
-                    body: `ลูกค้า: ${customerName}`,
-                    icon: adminSettings.logoUrl || ''
-                });
-            }
-        }
+   <aside class="fixed inset-x-0 bottom-0 z-30 p-4 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-2xl">
+    <div class="mx-auto w-full max-w-3xl">
+     <button type="button" id="update-address-btn" onclick="saveAddressPage()" disabled class="w-full rounded-full bg-stone-300 text-stone-500 py-4 font-bold text-lg shadow-md transition-all text-center cursor-not-allowed btn-press">
+      อัปเดตที่อยู่การจัดส่ง
+     </button>
+    </div>
+   </aside>
+  </div>
 
-        function loginAdmin() {
-            const pass = document.getElementById('adminPassword').value;
-            if (pass === adminSettings.password) {
-                isAdminLoggedIn = true;
-                localStorage.setItem('ramyeon_admin_logged_in', 'true'); // บันทึก Session กันรีเฟรชแล้วหลุด
-                document.getElementById('adminLoginCard').classList.add('hidden');
-                document.getElementById('adminDashboard').classList.remove('hidden');
-                document.getElementById('loginError').classList.add('hidden');
-                document.getElementById('adminPassword').value = '';
-                renderAdminDashboard();
-            } else {
-                document.getElementById('loginError').classList.remove('hidden');
-            }
-        }
+  <script>
+const menuData = {
+  classic: {
+    name: "Classic Zaap Fries",
+    basePrice: 49,
+    desc: "เฟรนช์ฟรายส์กรอบอร่อย โรยผงแซ่บสูตรดั้งเดิม ทอดสดใหม่ร้อนๆ ทุกออเดอร์",
+    image: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&auto=format&fit=crop&q=60"
+  },
+  cheese: {
+    name: "Cheese Lava Fries",
+    basePrice: 69,
+    desc: "ราดชีสซอสเยิ้มๆ เข้มข้นสะใจสายชีส หอมมันกลมกล่อม",
+    image: "https://images.unsplash.com/photo-1630384060421-cb20d0e0649d?w=500&auto=format&fit=crop&q=60"
+  },
+  spicy: {
+    name: "Spicy Crunch Fries",
+    basePrice: 59,
+    desc: "เผ็ดร้อนจัดจ้านสไตล์แจ่วฮอตซิกเนเจอร์ จัดจ้านถึงใจสายแซ่บ",
+    image: "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=500&auto=format&fit=crop&q=60"
+  },
+  special: {
+    name: "Potato Zaap Special",
+    basePrice: 89,
+    desc: "จัดเต็มท็อปปิ้งชีส เบคอน และผงแซ่บพิเศษ จานใหญ่จุใจ",
+    image: "https://images.unsplash.com/photo-1585109649139-366815a0d713?w=500&auto=format&fit=crop&q=60"
+  }
+};
 
-        function logoutAdmin() {
-            isAdminLoggedIn = false;
-            localStorage.removeItem('ramyeon_admin_logged_in'); // ลบ Session เมื่อกดออกจากระบบ
-            document.getElementById('adminLoginCard').classList.remove('hidden');
-            document.getElementById('adminDashboard').classList.add('hidden');
-        }
+let cart = [];
+let historyOrders = [];
+let activeOrder = null; 
+let queuedOrder = null; 
+let notifications = [];
 
-        function renderAdminDashboard() {
-            renderAdminStats();
-            renderOrdersList();
-        }
+let orderCounter = 2;
+let activeKey = null;
+let currentQuantity = 1;
+let pendingRemoveIndex = null;
+let slipUploaded = false;
 
-        function renderAdminStats() {
-            const filter = document.getElementById('statFilter').value;
-            const now = new Date();
+let deliveryInfo = {
+  name: "คุณสมชาย ใจดี",
+  phone: "0891234567",
+  address: "123/45 ถนนสุขุมวิท แขวงคลองตัน เขตคลองเตย กรุงเทพฯ",
+  map: "https://maps.google.com/?q=13.7367,100.5231",
+  note: "-"
+};
 
-            let filtered = submissions.filter(item => {
-                const itemDate = new Date(item.rawTimestamp);
-                if (filter === 'today') return itemDate.toDateString() === now.toDateString();
-                if (filter === 'yesterday') {
-                    const yday = new Date(now);
-                    yday.setDate(now.getDate() - 1);
-                    return itemDate.toDateString() === yday.toDateString();
-                }
-                if (filter === '7days') {
-                    return (now - itemDate) / (1000 * 60 * 60 * 24) <= 7;
-                }
-                return true;
-            });
+const STORAGE_KEY = "potato_zaap_app_v16";
 
-            document.getElementById('statTotal').innerText = filtered.length;
-            document.getElementById('statFB').innerText = filtered.filter(i => i.clickedFacebook).length;
-            document.getElementById('statIG').innerText = filtered.filter(i => i.clickedInstagram).length;
-        }
+function saveAppData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      cart,
+      historyOrders,
+      activeOrder,
+      queuedOrder,
+      notifications,
+      orderCounter,
+      deliveryInfo
+    }));
+  } catch (err) {
+    console.warn("ไม่สามารถบันทึกข้อมูล localStorage", err);
+  }
+}
 
-        function renderOrdersList() {
-            const container = document.getElementById('ordersList');
-            document.getElementById('orderCountBadge').innerText = `${submissions.length} รายการ`;
+function loadAppData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
 
-            if (submissions.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-white rounded-2xl p-8 text-center text-gray-400 space-y-2">
-                        <i class="fa-solid fa-inbox text-4xl"></i>
-                        <p>ยังไม่มีรายการส่งรูปจากลูกค้า</p>
-                    </div>`;
-                return;
-            }
+    cart = Array.isArray(data.cart) ? data.cart : [];
+    historyOrders = Array.isArray(data.historyOrders) ? data.historyOrders : [];
+    activeOrder = data.activeOrder || null;
+    queuedOrder = data.queuedOrder || null;
+    notifications = Array.isArray(data.notifications) ? data.notifications : [];
+    orderCounter = Number(data.orderCounter || 2);
 
-            container.innerHTML = submissions.map(item => `
-                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center gap-4">
-                    <div class="w-full sm:w-28 h-36 bg-gray-100 rounded-xl overflow-hidden flex-shrink-0 relative group">
-                        <img src="${item.imageData}" alt="${escapeHtml(item.customerName)}" class="w-full h-full object-cover">
-                    </div>
+    if (data.deliveryInfo) {
+      deliveryInfo = { ...deliveryInfo, ...data.deliveryInfo };
+    }
+  } catch (err) {
+    console.warn("อ่านข้อมูลไม่ได้", err);
+  }
+}
 
-                    <div class="flex-grow w-full space-y-2 text-left">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h4 class="font-bold text-gray-800 text-base">${escapeHtml(item.customerName)}</h4>
-                                <p class="text-xs text-gray-400">${item.date} เวลา ${item.time} น.</p>
-                            </div>
-                            <button onclick="openDetailModal('${item.id}')" class="text-xs bg-gray-100 text-gray-700 hover:bg-gray-200 px-2.5 py-1 rounded-lg font-medium">
-                                รายละเอียด
-                            </button>
-                        </div>
+function showToast(message) {
+  const toast = document.getElementById("toast-notification");
+  if (!toast) return;
+  const msg = document.getElementById("toast-message");
+  if (msg) {
+    msg.textContent = message;
+  }
+  toast.classList.add("show");
+  clearTimeout(window.toastTimer);
+  window.toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 3000);
+}
 
-                        <div class="flex items-center space-x-2 text-xs">
-                            <span class="px-2 py-0.5 rounded-md ${item.clickedFacebook ? 'bg-blue-100 text-blue-700 font-semibold' : 'bg-gray-100 text-gray-400'}">
-                                ${item.clickedFacebook ? 'FB กดแล้ว' : 'FB ยังไม่กด'}
-                            </span>
-                            <span class="px-2 py-0.5 rounded-md ${item.clickedInstagram ? 'bg-pink-100 text-pink-700 font-semibold' : 'bg-gray-100 text-gray-400'}">
-                                ${item.clickedInstagram ? 'IG กดแล้ว' : 'IG ยังไม่กด'}
-                            </span>
-                        </div>
+function addNotification(title, desc) {
+  const now = new Date();
+  notifications.unshift({
+    id: Date.now(),
+    title,
+    desc,
+    timeStr: now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }),
+    timestamp: now.getTime()
+  });
+  saveAppData();
+  updateNotificationBadge();
+  renderNotificationsPage();
+}
 
-                        <div class="flex items-center space-x-2 pt-2 border-t border-gray-50">
-                            <a href="${item.imageData}" download="${item.fileName}" class="flex-1 bg-brand-red text-white text-xs py-2 rounded-xl font-semibold text-center hover:bg-brand-redDark transition flex items-center justify-center space-x-1">
-                                <i class="fa-solid fa-download"></i>
-                                <span>ดาวน์โหลด</span>
-                            </a>
-                            <button onclick="sharePhoto('${escapeHtml(item.customerName)}', '${item.id}')" class="flex-1 bg-gray-800 text-white text-xs py-2 rounded-xl font-semibold text-center hover:bg-black transition flex items-center justify-center space-x-1">
-                                <i class="fa-solid fa-share-nodes"></i>
-                                <span>↗ แชร์รูป</span>
-                            </button>
-                            <button onclick="deleteSubmission('${item.id}')" class="px-3 py-2 text-gray-400 hover:text-red-500 rounded-xl transition">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
-        }
+function updateNotificationBadge() {
+  const badge = document.getElementById("bell-badge");
+  const icon = document.getElementById("bell-icon");
+  if (!badge) return;
 
-        function openExternalUrl(type) {
-            if (type === 'drive' && adminSettings.driveUrl) window.open(adminSettings.driveUrl, '_blank');
-            else if (type === 'sheet' && adminSettings.sheetUrl) window.open(adminSettings.sheetUrl, '_blank');
-            else alert('กรุณาตั้งค่าลิงก์ใน "ตั้งค่าระบบ" ก่อนใช้งาน');
-        }
+  if (notifications.length > 0) {
+    badge.textContent = notifications.length;
+    badge.classList.remove("hidden");
+    if (icon) icon.classList.add("bell-animate");
+  } else {
+    badge.classList.add("hidden");
+    if (icon) icon.classList.remove("bell-animate");
+  }
+}
 
-        async function sharePhoto(customerName, id) {
-            const item = submissions.find(s => s.id === id);
-            if (!item) return;
+function openNotificationsModal() {
+  renderNotificationsPage();
+  const modal = document.getElementById("notifications-modal");
+  if (modal) modal.classList.add("is-open");
 
-            if (navigator.share) {
-                try {
-                    const blob = await (await fetch(item.imageData)).blob();
-                    const file = new File([blob], item.fileName, { type: item.imageData.split(';')[0].split(':')[1] });
-                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                        await navigator.share({
-                            title: `รูปภาพของ ${customerName}`,
-                            text: `รูปพรินต์ร้าน Ramyeon ssam จากลูกค้า: ${customerName}`,
-                            files: [file]
-                        });
-                        return;
-                    }
-                } catch (e) { }
-            }
-            const a = document.createElement('a');
-            a.href = item.imageData;
-            a.download = item.fileName;
-            a.click();
-        }
+  notifications = [];
+  saveAppData();
+  updateNotificationBadge();
+}
 
-        function deleteSubmission(id) {
-            if (confirm('คุณต้องการลบรายการนี้ใช่หรือไม่?')) {
-                submissions = submissions.filter(s => s.id !== id);
-                localStorage.setItem('ramyeon_submissions', JSON.stringify(submissions));
-                if (db) db.ref('orders/' + id).remove();
-                renderAdminDashboard();
-            }
-        }
+function closeNotificationsModal() {
+  const modal = document.getElementById("notifications-modal");
+  if (modal) modal.classList.remove("is-open");
+}
 
-        function openDetailModal(id) {
-            const item = submissions.find(s => s.id === id);
-            if (!item) return;
-            const formatTime = (ts) => ts ? new Date(ts).toLocaleTimeString('th-TH') : 'ไม่ได้กด';
+function renderNotificationsPage() {
+  const container = document.getElementById("notifications-list-container");
+  if (!container) return;
 
-            document.getElementById('detailContent').innerHTML = `
-                <div class="text-center mb-3">
-                    <img src="${item.imageData}" class="max-h-48 mx-auto rounded-xl shadow border">
-                </div>
-                <div class="space-y-2 border-t pt-2">
-                    <p><strong>ชื่อลูกค้า:</strong> ${escapeHtml(item.customerName)}</p>
-                    <p><strong>รหัสรายการ:</strong> ${item.id}</p>
-                    <p><strong>วันที่ส่ง:</strong> ${item.date} (${item.time} น.)</p>
-                    <p><strong>เวลากด Facebook:</strong> ${formatTime(item.clickedFacebook)}</p>
-                    <p><strong>เวลากด Instagram:</strong> ${formatTime(item.clickedInstagram)}</p>
-                    <p><strong>อุปกรณ์:</strong> ${item.deviceInfo}</p>
-                </div>
-            `;
-            document.getElementById('detailModal').classList.remove('hidden');
-        }
+  if (notifications.length === 0) {
+    container.innerHTML = `
+      <div class="text-center py-20">
+        <div class="w-20 h-20 mx-auto rounded-full bg-stone-100 flex items-center justify-center text-stone-400 mb-4">
+          <i data-lucide="bell-off" width="32" height="32"></i>
+        </div>
+        <p class="font-bold text-stone-500">ยังไม่มีการแจ้งเตือน</p>
+        <p class="text-xs text-stone-400 mt-1">เมื่อมีการอัปเดตออเดอร์ จะแสดงที่นี่</p>
+      </div>
+    `;
+    lucide.createIcons();
+    return;
+  }
 
-        function closeDetailModal() {
-            document.getElementById('detailModal').classList.add('hidden');
-        }
+  container.innerHTML = notifications.map(n => `
+    <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 shrink-0 rounded-full bg-[#841719]/10 text-[#841719] flex items-center justify-center">
+          <i data-lucide="bell" width="18" height="18"></i>
+        </div>
+        <div class="flex-1">
+          <div class="flex justify-between gap-3">
+            <span class="font-bold text-sm text-[#841719]">${escapeHTML(n.title)}</span>
+            <span class="text-[10px] text-stone-400 shrink-0">${escapeHTML(n.timeStr)}</span>
+          </div>
+          <p class="text-xs text-stone-600 mt-1">${escapeHTML(n.desc)}</p>
+        </div>
+      </div>
+    </div>
+  `).join("");
 
-        function handleLogoUpload(event) {
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function (e) { tempLogoBase64 = e.target.result; };
-                reader.readAsDataURL(file);
-            }
-        }
+  lucide.createIcons();
+}
 
-        function openSettingsModal() {
-            tempLogoBase64 = null;
-            document.getElementById('settingGasUrl').value = adminSettings.gasUrl || '';
-            document.getElementById('settingDriveUrl').value = adminSettings.driveUrl || '';
-            document.getElementById('settingSheetUrl').value = adminSettings.sheetUrl || '';
-            document.getElementById('settingLogoUrl').value = adminSettings.logoUrl || '';
-            document.getElementById('settingLogoFile').value = '';
-            document.getElementById('settingNewPass').value = '';
-            document.getElementById('settingsModal').classList.remove('hidden');
-        }
+function openProfileModal() {
+  const modal = document.getElementById("profile-modal");
+  if (!modal) return;
+  document.getElementById("profile-name-input").value = deliveryInfo.name || "";
+  document.getElementById("profile-phone-input").value = deliveryInfo.phone || "";
+  document.getElementById("profile-address-input").value = deliveryInfo.address || "";
+  modal.classList.add("is-open");
+}
 
-        function closeSettingsModal() {
-            document.getElementById('settingsModal').classList.add('hidden');
-        }
+function closeProfileModal() {
+  const modal = document.getElementById("profile-modal");
+  if (modal) modal.classList.remove("is-open");
+}
 
-        function saveAdminSettings() {
-            adminSettings.gasUrl = document.getElementById('settingGasUrl').value.trim();
-            adminSettings.driveUrl = document.getElementById('settingDriveUrl').value.trim();
-            adminSettings.sheetUrl = document.getElementById('settingSheetUrl').value.trim();
-            const logoUrl = document.getElementById('settingLogoUrl').value.trim();
-            const newPass = document.getElementById('settingNewPass').value.trim();
+function updateProfileAvatar(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showToast("กรุณาเลือกรูปภาพ");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const image = e.target.result;
+    const profileImg = document.getElementById("profile-modal-img");
+    const headerImg = document.getElementById("header-avatar");
+    if (profileImg) profileImg.src = image;
+    if (headerImg) headerImg.src = image;
+    try {
+      localStorage.setItem("potato_zaap_avatar", image);
+    } catch (err) {}
+    showToast("อัปเดตรูปโปรไฟล์สำเร็จ");
+  };
+  reader.readAsDataURL(file);
+}
 
-            if (tempLogoBase64) adminSettings.logoUrl = tempLogoBase64;
-            else if (logoUrl) adminSettings.logoUrl = logoUrl;
-            if (newPass) adminSettings.password = newPass;
+function saveProfileChanges() {
+  const name = document.getElementById("profile-name-input").value.trim();
+  const phone = document.getElementById("profile-phone-input").value.trim();
+  const address = document.getElementById("profile-address-input").value.trim();
 
-            localStorage.setItem('ramyeon_settings', JSON.stringify(adminSettings));
-            applyLogoSettings();
-            closeSettingsModal();
-            alert('บันทึกการตั้งค่าเรียบร้อยแล้ว!');
-        }
+  if (!name || !phone || !address) {
+    showToast("กรุณากรอกข้อมูลให้ครบถ้วน");
+    return;
+  }
 
-        function escapeHtml(str) {
-            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-        }
-    </script>
-</body>
+  deliveryInfo.name = name;
+  deliveryInfo.phone = phone;
+  deliveryInfo.address = address;
+
+  const headerName = document.getElementById("header-name");
+  if (headerName) headerName.textContent = name;
+
+  saveAppData();
+  closeProfileModal();
+  showToast("บันทึกข้อมูลโปรไฟล์สำเร็จ");
+}
+
+function switchView(viewName) {
+  document.querySelectorAll(".view-section").forEach(el => el.classList.remove("active"));
+  const bottomNav = document.getElementById("bottom-nav-bar");
+
+  if (viewName === "main") {
+    document.getElementById("view-main").classList.add("active");
+    if (bottomNav) bottomNav.style.display = "flex";
+    setActiveNav("main");
+  } else if (viewName === "receipt") {
+    renderActiveOrderView();
+    document.getElementById("view-receipt").classList.add("active");
+    if (bottomNav) bottomNav.style.display = "none";
+    setActiveNav("receipt");
+  }
+}
+
+function trySwitchToMain() {
+  if (activeOrder && activeOrder.status === "pending_payment") {
+    showToast("กรุณายืนยันการชำระเงินหรือยกเลิกก่อนสั่งใหม่");
+    return;
+  }
+  switchView('main');
+}
+
+function setActiveNav(name) {
+  const ids = ["nav-btn-main", "nav-btn-cart", "nav-btn-receipt", "nav-btn-profile"];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove("bg-[#841719]", "text-white", "shadow-md");
+    el.classList.add("text-stone-600");
+  });
+
+  const target = document.getElementById("nav-btn-" + name);
+  if (target) {
+    target.classList.remove("text-stone-600");
+    target.classList.add("bg-[#841719]", "text-white", "shadow-md");
+  }
+}
+
+function handleCardBadgeClick(event, key) {
+  event.stopPropagation();
+  openDetail(key);
+}
+
+function openDetail(key, editIndex = null) {
+  activeKey = key;
+  const item = menuData[key];
+
+  document.getElementById("detail-image").src = item.image;
+  document.getElementById("detail-name").textContent = item.name;
+  document.getElementById("detail-price").textContent = "฿" + item.basePrice;
+  document.getElementById("detail-desc").textContent = item.desc;
+  document.getElementById("item-note").value = "";
+
+  document.querySelectorAll("#options-container input[type='checkbox']").forEach(cb => {
+    cb.checked = false;
+    cb.disabled = false;
+    if (cb.closest("label")) cb.closest("label").style.opacity = "1";
+  });
+
+  currentQuantity = 1;
+  window.editingIndex = null;
+
+  if (editIndex !== null && cart[editIndex]) {
+    const cartItem = cart[editIndex];
+    currentQuantity = cartItem.qty;
+    document.getElementById("item-note").value = cartItem.note || "";
+
+    cartItem.options.forEach(opt => {
+      const checkbox = Array.from(document.querySelectorAll("#options-container input[type='checkbox']")).find(c => c.value === opt);
+      if (checkbox) {
+        checkbox.checked = true;
+        if (opt === "ไม่รับซอส") toggleNoSauce(checkbox);
+      }
+    });
+    window.editingIndex = editIndex;
+  }
+
+  document.getElementById("item-quantity").textContent = currentQuantity;
+  calculateDetailTotal();
+  document.getElementById("detail-modal").classList.add("is-open");
+}
+
+function closeDetail() {
+  document.getElementById("detail-modal").classList.remove("is-open");
+  window.editingIndex = null;
+}
+
+function toggleNoSauce(el) {
+  const sauceCheckboxes = document.querySelectorAll(".sauce-opt input[type='checkbox']");
+  sauceCheckboxes.forEach(cb => {
+    cb.checked = false;
+    cb.disabled = el.checked;
+    if (cb.closest("label")) {
+      cb.closest("label").style.opacity = el.checked ? "0.5" : "1";
+    }
+  });
+  calculateDetailTotal();
+}
+
+function changeQuantity(amount) {
+  currentQuantity = Math.max(1, currentQuantity + amount);
+  document.getElementById("item-quantity").textContent = currentQuantity;
+  calculateDetailTotal();
+}
+
+function calculateDetailTotal() {
+  if (!activeKey) return;
+  const item = menuData[activeKey];
+  let unitPrice = item.basePrice;
+
+  const selected = document.querySelectorAll("#options-container input[type='checkbox']:checked");
+  selected.forEach(cb => {
+    unitPrice += Number(cb.dataset.price || 0);
+  });
+
+  const total = unitPrice * currentQuantity;
+  const button = document.getElementById("submit-detail-btn");
+  const text = document.getElementById("detail-action-text");
+  const editing = window.editingIndex !== null && window.editingIndex !== undefined;
+
+  text.textContent = editing ? `อัปเดตตะกร้า - ฿${total}` : `เพิ่มไปยังตะกร้า - ฿${total}`;
+
+  if (selected.length > 0) {
+    button.disabled = false;
+    button.className = "focus-ring btn-press flex w-full items-center justify-center rounded-full bg-[#841719] hover:bg-[#6e1315] text-white px-6 py-4 font-bold shadow-md transition-all cursor-pointer";
+  } else {
+    button.disabled = true;
+    button.className = "focus-ring btn-press flex w-full items-center justify-center rounded-full bg-stone-300 text-stone-500 px-6 py-4 font-bold shadow-md transition-all cursor-not-allowed";
+  }
+}
+
+function addToCartFromDetail() {
+  if (!activeKey) return;
+  const item = menuData[activeKey];
+  let unitPrice = item.basePrice;
+  const selectedOptions = [];
+
+  document.querySelectorAll("#options-container input[type='checkbox']:checked").forEach(cb => {
+    unitPrice += Number(cb.dataset.price || 0);
+    selectedOptions.push(cb.value);
+  });
+
+  if (selectedOptions.length === 0) {
+    showToast("กรุณาเลือกซอส");
+    return;
+  }
+
+  const note = document.getElementById("item-note").value.trim();
+  const editing = window.editingIndex !== null && window.editingIndex !== undefined;
+
+  if (editing) {
+    cart[window.editingIndex] = {
+      key: activeKey,
+      name: item.name,
+      image: item.image,
+      qty: currentQuantity,
+      unitPrice,
+      price: unitPrice * currentQuantity,
+      options: selectedOptions,
+      note
+    };
+    window.editingIndex = null;
+  } else {
+    const existing = cart.findIndex(c => c.key === activeKey && c.note === note && JSON.stringify(c.options) === JSON.stringify(selectedOptions));
+    if (existing >= 0) {
+      cart[existing].qty += currentQuantity;
+      cart[existing].price = cart[existing].unitPrice * cart[existing].qty;
+    } else {
+      cart.push({
+        key: activeKey,
+        name: item.name,
+        image: item.image,
+        qty: currentQuantity,
+        unitPrice,
+        price: unitPrice * currentQuantity,
+        options: selectedOptions,
+        note
+      });
+    }
+  }
+
+  saveAppData();
+  updateCardBadgesAll();
+  updateCartUI();
+  closeDetail();
+  showToast(editing ? "แก้ไขรายการเรียบร้อยแล้ว" : "เพิ่มลงในตะกร้าเรียบร้อยแล้ว");
+}
+
+function updateCartUI() {
+  const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
+  const badge = document.getElementById("nav-cart-badge");
+  if (!badge) return;
+
+  if (totalCount > 0) {
+    badge.textContent = totalCount;
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
+  }
+}
+
+function updateCardBadge(key) {
+  const btn = document.getElementById(`btn-${key}`);
+  if (!btn) return;
+
+  const count = cart.filter(c => c.key === key).reduce((sum, c) => sum + c.qty, 0);
+  if (count > 0) {
+    btn.className = "absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#841719] shadow-lg border-2 border-[#841719] font-bold";
+    btn.textContent = count;
+  } else {
+    btn.className = "absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#841719] text-white shadow-lg btn-press font-bold";
+    btn.innerHTML = '<i data-lucide="plus" width="20" height="20"></i>';
+    lucide.createIcons();
+  }
+}
+
+function updateCardBadgesAll() {
+  Object.keys(menuData).forEach(updateCardBadge);
+}
+
+function openCartModal() {
+  if (cart.length === 0) {
+    showToast("กรุณาเลือกรายการสินค้าอย่างน้อย 1 รายการ");
+    return;
+  }
+  renderCart();
+  document.getElementById("order-modal").classList.add("is-open");
+}
+
+let touchStartX = 0;
+let currentSwipeIndex = null;
+
+function handleTouchStart(e, index) {
+  touchStartX = e.touches[0].clientX;
+  currentSwipeIndex = index;
+}
+
+function handleTouchMove(e, index) {
+  if (currentSwipeIndex !== index) return;
+  const currentX = e.touches[0].clientX;
+  const diffX = touchStartX - currentX;
+  const el = document.getElementById(`swipe-content-${index}`);
+  if (el) {
+    if (diffX > 0 && diffX <= 72) {
+      el.style.transform = `translateX(-${diffX}px)`;
+    } else if (diffX > 72) {
+      el.style.transform = `translateX(-72px)`;
+    } else {
+      el.style.transform = `translateX(0px)`;
+    }
+  }
+}
+
+function handleTouchEnd(e, index) {
+  if (currentSwipeIndex !== index) return;
+  const endX = e.changedTouches[0].clientX;
+  const diffX = touchStartX - endX;
+  const el = document.getElementById(`swipe-content-${index}`);
+  if (el) {
+    if (diffX > 36) {
+      el.style.transform = `translateX(-72px)`;
+    } else {
+      el.style.transform = `translateX(0px)`;
+    }
+  }
+  currentSwipeIndex = null;
+}
+
+function promptRemoveCartItem(index) {
+  if (!cart[index]) return;
+  pendingRemoveIndex = index;
+  const modal = document.getElementById("item-delete-modal");
+  if (!modal) return;
+  modal.classList.add("is-open");
+  modal.style.display = "flex";
+  modal.style.opacity = "1";
+  modal.style.visibility = "visible";
+}
+
+function confirmRemoveItem(confirm) {
+  const modal = document.getElementById("item-delete-modal");
+
+  if (!confirm) {
+    pendingRemoveIndex = null;
+    if (modal) {
+      modal.classList.remove("is-open");
+      modal.style.display = "";
+      modal.style.opacity = "";
+      modal.style.visibility = "";
+    }
+    return;
+  }
+
+  if (pendingRemoveIndex === null || !cart[pendingRemoveIndex]) {
+    pendingRemoveIndex = null;
+    return;
+  }
+
+  cart.splice(pendingRemoveIndex, 1);
+  pendingRemoveIndex = null;
+
+  if (modal) {
+    modal.classList.remove("is-open");
+    modal.style.display = "";
+    modal.style.opacity = "";
+    modal.style.visibility = "";
+  }
+
+  saveAppData();
+  updateCardBadgesAll();
+  updateCartUI();
+
+  if (cart.length === 0) {
+    closeCartModal();
+    showToast("ลบรายการออกจากตะกร้าแล้ว");
+  } else {
+    renderCart();
+    showToast("ลบรายการออกจากตะกร้าแล้ว");
+  }
+}
+
+function renderCart() {
+  const list = document.getElementById("cart-items-list");
+  let subtotal = 0;
+
+  list.innerHTML = cart.map((item, index) => {
+    subtotal += item.price;
+    const options = item.options.join(", ");
+
+    return `
+      <div class="swipe-item-wrapper bg-white rounded-2xl overflow-hidden border border-stone-200">
+        <div class="swipe-actions">
+          <button type="button" class="delete-swipe-btn" onclick="event.preventDefault(); event.stopPropagation(); promptRemoveCartItem(${index});">
+            ลบ
+          </button>
+        </div>
+        <div id="swipe-content-${index}" class="swipe-content flex items-center justify-between gap-3 p-3 bg-white"
+             ontouchstart="handleTouchStart(event, ${index})"
+             ontouchmove="handleTouchMove(event, ${index})"
+             ontouchend="handleTouchEnd(event, ${index})">
+          <div class="flex gap-3 items-center">
+            <img src="${item.image}" class="w-16 h-16 rounded-xl object-cover">
+            <div>
+              <h5 class="font-bold text-sm">${escapeHTML(item.name)}</h5>
+              <p class="text-xs text-stone-500 mt-0.5">${escapeHTML(options)}</p>
+              ${item.note ? `<p class="text-[10px] text-stone-400 mt-0.5">หมายเหตุ: ${escapeHTML(item.note)}</p>` : ""}
+              <button type="button" onclick="editCartItem(${index})" class="text-xs font-bold text-[#841719] mt-1 inline-block">แก้ไข</button>
+            </div>
+          </div>
+          <div class="flex flex-col items-end gap-2">
+            <strong class="text-[#841719]">฿${item.price}</strong>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="event.preventDefault(); event.stopPropagation(); changeCartItemQty(${index}, -1);" class="w-8 h-8 rounded-full bg-stone-100 font-bold flex items-center justify-center">−</button>
+              <span class="font-bold w-5 text-center">${item.qty}</span>
+              <button type="button" onclick="changeCartItemQty(${index}, 1)" class="w-8 h-8 rounded-full bg-[#841719] text-white font-bold flex items-center justify-center">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("summary-subtotal").textContent = `฿${subtotal.toLocaleString("th-TH")}`;
+  document.getElementById("summary-grandtotal").textContent = `฿${(subtotal + 20).toLocaleString("th-TH")}`;
+}
+
+function editCartItem(index) {
+  const item = cart[index];
+  closeCartModal();
+  openDetail(item.key, index);
+}
+
+function changeCartItemQty(index, delta) {
+  if (!cart[index]) return;
+  const item = cart[index];
+  const newQty = item.qty + delta;
+
+  if (delta === -1 && item.qty === 1) {
+    promptRemoveCartItem(index);
+    return;
+  }
+
+  if (newQty < 1) return;
+
+  item.qty = newQty;
+  item.price = item.unitPrice * item.qty;
+
+  saveAppData();
+  updateCardBadgesAll();
+  updateCartUI();
+  renderCart();
+}
+
+function closeCartModal() {
+  document.getElementById("order-modal").classList.remove("is-open");
+}
+
+function openAddressPage() {
+  document.getElementById("addr-name").value = deliveryInfo.name;
+  document.getElementById("addr-phone").value = deliveryInfo.phone;
+  document.getElementById("addr-location").value = deliveryInfo.address;
+  document.getElementById("addr-map").value = deliveryInfo.map;
+  document.getElementById("addr-note").value = deliveryInfo.note;
+  validateAddressForm();
+  document.getElementById("address-page").classList.add("is-open");
+}
+
+function closeAddressPage() {
+  document.getElementById("address-page").classList.remove("is-open");
+}
+
+function validateAddressForm() {
+  const name = document.getElementById("addr-name").value.trim();
+  const phone = document.getElementById("addr-phone").value.trim();
+  const address = document.getElementById("addr-location").value.trim();
+  const button = document.getElementById("update-address-btn");
+
+  if (name && phone && address) {
+    button.disabled = false;
+    button.className = "w-full rounded-full bg-[#841719] hover:bg-[#6e1315] text-white py-4 font-bold text-lg shadow-lg transition-all cursor-pointer btn-press";
+  } else {
+    button.disabled = true;
+    button.className = "w-full rounded-full bg-stone-300 text-stone-500 py-4 font-bold text-lg cursor-not-allowed";
+  }
+}
+
+function saveAddressPage() {
+  const name = document.getElementById("addr-name").value.trim();
+  const phone = document.getElementById("addr-phone").value.trim();
+  const address = document.getElementById("addr-location").value.trim();
+
+  if (!name || !phone || !address) {
+    showToast("กรุณากรอกข้อมูลให้ครบถ้วน");
+    return;
+  }
+
+  deliveryInfo = {
+    name,
+    phone,
+    address,
+    map: document.getElementById("addr-map").value.trim(),
+    note: document.getElementById("addr-note").value.trim() || "-"
+  };
+
+  saveAppData();
+  const display = document.getElementById("display-address-title");
+  if (display) display.textContent = deliveryInfo.address;
+
+  closeAddressPage();
+  showToast("อัปเดตที่อยู่เรียบร้อยแล้ว");
+}
+
+function triggerCartOrderSubmit() {
+  if (cart.length === 0) {
+    showToast("ไม่มีสินค้าในตะกร้า");
+    return;
+  }
+
+  const button = document.getElementById("cart-submit-btn");
+  const original = document.getElementById("cart-submit-text");
+  button.disabled = true;
+  original.innerHTML = '<div class="spinner-loader"></div>';
+
+  setTimeout(() => {
+    const now = new Date();
+    const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
+    const shippingFee = 20;
+    const grandTotal = subtotal + shippingFee;
+    const id = `#${String(orderCounter).padStart(2, "0")}`;
+    orderCounter++;
+
+    const newOrder = {
+      id,
+      items: JSON.parse(JSON.stringify(cart)),
+      subtotal,
+      shippingFee,
+      grandTotal,
+      timestamp: now.getTime(),
+      dateTimeStr: `${now.toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" })} เวลา ${now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.`,
+      status: "pending_payment",
+      statusText: "รอยืนยันการชำระเงิน"
+    };
+
+    if (activeOrder && activeOrder.status !== "completed" && activeOrder.status !== "cancelled") {
+      queuedOrder = newOrder;
+    } else {
+      activeOrder = newOrder;
+    }
+
+    cart = [];
+    saveAppData();
+    updateCartUI();
+    updateCardBadgesAll();
+
+    button.disabled = false;
+    original.textContent = "ยืนยันการสั่งซื้อ";
+    closeCartModal();
+
+    addNotification("สร้างบิลอาหารเรียบร้อยแล้ว", `ออเดอร์ ${newOrder.id} ถูกสร้างเรียบร้อยแล้ว`);
+    renderActiveOrderView();
+    switchView("receipt");
+    showToast(`สร้างบิลอาหารเรียบร้อยแล้ว`);
+  }, 800);
+}
+
+function renderActiveOrderView() {
+  const noBox = document.getElementById("no-active-order-box");
+  const activeContainer = document.getElementById("active-order-container");
+  const actionBar = document.getElementById("receipt-action-bar");
+
+  if (!activeOrder) {
+    noBox.classList.remove("hidden");
+    activeContainer.classList.add("hidden");
+    actionBar.classList.add("hidden");
+    return;
+  }
+
+  noBox.classList.add("hidden");
+  activeContainer.classList.remove("hidden");
+  actionBar.classList.remove("hidden");
+
+  document.getElementById("order-datetime-text").textContent = activeOrder.dateTimeStr;
+  document.getElementById("payment-amount-display").textContent = `฿${activeOrder.grandTotal.toLocaleString("th-TH")}`;
+
+  const status = document.getElementById("order-status-badge");
+  status.textContent = activeOrder.statusText;
+
+  const queue = document.getElementById("queue-display-section");
+  const paymentBox = document.getElementById("payment-process-box");
+  const qrBox = document.getElementById("receipt-qr-container");
+  const actionBtns = document.getElementById("receipt-action-btns");
+
+  if (activeOrder.status === "pending_payment") {
+    queue.classList.add("hidden");
+    qrBox.classList.remove("hidden");
+    paymentBox.classList.remove("hidden");
+
+    actionBtns.innerHTML = `
+      <button type="button" onclick="cancelActiveOrder()" class="flex-1 py-4 rounded-full bg-stone-200 text-stone-700 font-bold btn-press">ยกเลิก</button>
+      <button type="button" id="payment-confirm-btn" onclick="submitPaymentConfirmation()" disabled class="flex-[2] py-4 rounded-full bg-stone-300 text-stone-500 font-bold cursor-not-allowed">ยืนยันการชำระเงิน</button>
+    `;
+    status.className = "px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 shrink-0";
+  } else {
+    queue.classList.remove("hidden");
+    paymentBox.classList.add("hidden");
+    qrBox.classList.add("hidden");
+
+    actionBtns.innerHTML = `
+      <button type="button" onclick="reorderAgain()" class="w-full py-4 rounded-full bg-[#841719] text-white font-bold btn-press">สั่งซื้ออีกครั้ง</button>
+    `;
+
+    document.getElementById("page-queue-number").textContent = activeOrder.id.replace("#", "",);
+    status.className = "px-3 py-1 rounded-full font-bold bg-green-100 text-green-800 shrink-0";
+  }
+
+  let itemsHTML = "";
+  activeOrder.items.forEach(item => {
+    itemsHTML += `
+      <div class="flex justify-between gap-3 py-1">
+        <div>
+          <span class="font-bold text-[#841719]">${item.qty}x</span>
+          <span class="font-bold">${escapeHTML(item.name)}</span>
+          <span class="text-stone-500 text-xs">${escapeHTML(item.options.join(", "))}</span>
+        </div>
+        <strong class="text-[#841719]">฿${item.price}</strong>
+      </div>
+    `;
+  });
+
+  itemsHTML += `
+    <div class="mt-3 pt-3 border-t border-stone-100">
+      <div class="flex justify-between text-xs"><span>ค่าอาหาร</span><span>฿${activeOrder.subtotal}</span></div>
+      <div class="flex justify-between text-xs"><span>ค่าจัดส่ง</span><span>฿${activeOrder.shippingFee}</span></div>
+      <div class="flex justify-between font-bold text-[#841719] mt-2 pt-2 border-t"><span>รวมทั้งสิ้น</span><span>฿${activeOrder.grandTotal}</span></div>
+    </div>
+  `;
+
+  document.getElementById("page-receipt-items").innerHTML = itemsHTML;
+  lucide.createIcons();
+}
+
+function checkOrderStatusTimer() {
+  if (!activeOrder) return;
+  const now = Date.now();
+  const diffMinutes = Math.floor((now - activeOrder.timestamp) / 60000);
+
+  if (activeOrder.status === "pending_verify") {
+    if (diffMinutes >= 1 && activeOrder.statusText !== "กำลังเตรียมอาหาร") {
+      activeOrder.status = "preparing";
+      activeOrder.statusText = "กำลังเตรียมอาหาร";
+      saveAppData();
+      renderActiveOrderView();
+      addNotification("กำลังเตรียมอาหาร", `ออเดอร์ ${activeOrder.id} กำลังเตรียมอาหาร`);
+    }
+  } else if (activeOrder.status === "preparing") {
+    if (diffMinutes >= 2 && activeOrder.statusText !== "พร้อมรับสินค้า") {
+      activeOrder.status = "ready";
+      activeOrder.statusText = "พร้อมรับสินค้า";
+      saveAppData();
+      renderActiveOrderView();
+      addNotification("ถึงคิวของคุณแล้ว", `ออเดอร์ ${activeOrder.id} พร้อมรับสินค้าแล้ว`);
+    }
+  } else if (activeOrder.status === "ready") {
+    if (diffMinutes >= 3 && activeOrder.statusText !== "เสร็จสิ้น") {
+      activeOrder.status = "completed";
+      activeOrder.statusText = "เสร็จสิ้น";
+      historyOrders.unshift(JSON.parse(JSON.stringify(activeOrder)));
+      
+      if (queuedOrder) {
+        activeOrder = queuedOrder;
+        queuedOrder = null;
+      } else {
+        activeOrder = null;
+      }
+
+      saveAppData();
+      renderActiveOrderView();
+      addNotification("ออเดอร์เสร็จสิ้น", "ขอบคุณที่ใช้บริการ Potato Zaap");
+    }
+  }
+}
+
+setInterval(checkOrderStatusTimer, 60000);
+
+function copyPaymentAmount() {
+  if (!activeOrder) return;
+  const amount = String(activeOrder.grandTotal);
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(amount).then(() => {
+      showToast("คัดลอกยอดเงินแล้ว");
+    });
+  } else {
+    const input = document.createElement("input");
+    input.value = amount;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand("copy");
+    input.remove();
+    showToast("คัดลอกยอดเงินแล้ว");
+  }
+}
+
+function previewFullSlip(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showToast("กรุณาเลือกไฟล์รูปภาพ");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    document.getElementById("page-slip-img-preview").src = e.target.result;
+    document.getElementById("page-slip-preview-container").classList.remove("hidden");
+    slipUploaded = true;
+
+    const button = document.getElementById("payment-confirm-btn");
+    if (button) {
+      button.disabled = false;
+      button.className = "flex-[2] py-4 rounded-full bg-[#841719] text-white font-bold cursor-pointer btn-press";
+    }
+    addNotification("แนบสลิปแล้ว", "แนบหลักฐานการชำระเงินเรียบร้อยแล้ว");
+    lucide.createIcons();
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeSlipImage() {
+  slipUploaded = false;
+  const file = document.getElementById("page-slip-file");
+  if (file) file.value = "";
+  document.getElementById("page-slip-preview-container").classList.add("hidden");
+
+  const button = document.getElementById("payment-confirm-btn");
+  if (button) {
+    button.disabled = true;
+    button.className = "flex-[2] py-4 rounded-full bg-stone-300 text-stone-500 font-bold cursor-not-allowed";
+  }
+}
+
+function submitPaymentConfirmation() {
+  if (!activeOrder || !slipUploaded) return;
+
+  const button = document.getElementById("payment-confirm-btn");
+  button.disabled = true;
+  button.innerHTML = '<div class="spinner-loader"></div>';
+
+  setTimeout(() => {
+    activeOrder.status = "pending_verify";
+    activeOrder.statusText = "รอร้านตรวจสอบการชำระเงิน";
+    activeOrder.timestamp = Date.now();
+
+    if (queuedOrder) {
+      const paidOrder = JSON.parse(JSON.stringify(activeOrder));
+      const alreadyExists = historyOrders.some(order => order.id === paidOrder.id);
+      if (!alreadyExists) {
+        historyOrders.unshift(paidOrder);
+      }
+      activeOrder = queuedOrder;
+      queuedOrder = null;
+    }
+
+    slipUploaded = false;
+    const slipFileInput = document.getElementById("page-slip-file");
+    if (slipFileInput) slipFileInput.value = "";
+    const slipPreviewContainer = document.getElementById("page-slip-preview-container");
+    if (slipPreviewContainer) slipPreviewContainer.classList.add("hidden");
+    const slipImgPreview = document.getElementById("page-slip-img-preview");
+    if (slipImgPreview) slipImgPreview.src = "";
+
+    saveAppData();
+    renderActiveOrderView();
+
+    showToast("ส่งหลักฐานการชำระเงินสำเร็จ");
+    addNotification("ชำระเงินแล้ว", `ออเดอร์ ${activeOrder.id} รอร้านตรวจสอบ`);
+  }, 1000);
+}
+
+function cancelActiveOrder() {
+  if (!activeOrder) return;
+  const cancelled = JSON.parse(JSON.stringify(activeOrder));
+  cancelled.status = "cancelled";
+  cancelled.statusText = "ยกเลิกแล้ว";
+  historyOrders.unshift(cancelled);
+
+  if (queuedOrder) {
+    activeOrder = queuedOrder;
+    queuedOrder = null;
+  } else {
+    activeOrder = null;
+  }
+
+  addNotification("ยกเลิกออเดอร์", `ออเดอร์ ${cancelled.id} ถูกยกเลิกแล้ว`);
+  saveAppData();
+  renderActiveOrderView();
+  showToast("ยกเลิกออเดอร์เรียบร้อยแล้ว");
+  switchView("main");
+}
+
+function reorderAgain() {
+  if (!activeOrder) return;
+  
+  // ย้ายบิลปัจจุบันไปเก็บไว้ที่ประวัติ (historyOrders) โดยไม่ลบทิ้งทันที
+  const oldOrder = JSON.parse(JSON.stringify(activeOrder));
+  const alreadyExists = historyOrders.some(order => order.id === oldOrder.id);
+  if (!alreadyExists) {
+    historyOrders.unshift(oldOrder);
+  }
+  
+  // เคลียร์ activeOrder เพื่อให้หน้าคำสั่งซื้อว่างสำหรับบิลใหม่ แต่บิลเก่ายังคงอยู่ดูได้ในประวัติ
+  activeOrder = null;
+  saveAppData();
+  
+  // พาผู้ใช้เด้งกลับไปหน้าแรก (หน้าหลัก)
+  switchView("main");
+  showToast("กลับสู่หน้าหลักแล้ว (บิลเดิมถูกบันทึกในประวัติ)");
+}
+
+function openHistoryModal() {
+  renderHistory();
+  document.getElementById("history-modal").classList.add("is-open");
+}
+
+function closeHistoryModal() {
+  document.getElementById("history-modal").classList.remove("is-open");
+}
+
+function renderHistory() {
+  const container = document.getElementById("history-list-container");
+  if (!container) return;
+
+  let allOrders = [...historyOrders];
+  if (activeOrder && !allOrders.some(o => o.id === activeOrder.id)) {
+    allOrders.unshift(activeOrder);
+  }
+  if (queuedOrder && !allOrders.some(o => o.id === queuedOrder.id)) {
+    allOrders.unshift(queuedOrder);
+  }
+
+  if (allOrders.length === 0) {
+    container.innerHTML = `
+      <div class="text-center py-20">
+        <div class="w-20 h-20 mx-auto rounded-full bg-stone-100 flex items-center justify-center text-stone-400 mb-4">
+          <i data-lucide="receipt" width="32"></i>
+        </div>
+        <p class="font-bold text-stone-500">ยังไม่มีประวัติการสั่งซื้อ</p>
+      </div>
+    `;
+    lucide.createIcons();
+    return;
+  }
+
+  container.innerHTML = allOrders.map(order => {
+    const items = order.items.map(i => `${i.qty}x ${escapeHTML(i.name)}`).join(", ");
+    return `
+      <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
+        <div class="flex justify-between gap-2">
+          <span class="font-bold text-[#841719]">ออเดอร์ ${escapeHTML(order.id)}</span>
+          <span class="text-[10px] text-stone-400">${escapeHTML(order.dateTimeStr)}</span>
+        </div>
+        <p class="text-xs text-stone-600 mt-2">${items}</p>
+        <div class="flex justify-between items-center mt-3 pt-3 border-t border-stone-200">
+          <span class="text-xs font-bold text-stone-500">${escapeHTML(order.statusText)}</span>
+          <strong class="text-[#841719]">฿${order.grandTotal}</strong>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  lucide.createIcons();
+}
+
+async function downloadBillImage() {
+  if (!activeOrder) {
+    showToast("ยังไม่มีบิลที่ต้องบันทึก");
+    return;
+  }
+
+  const bill = document.getElementById("bill-receipt-card");
+  if (!bill) return;
+
+  const statusSection = document.getElementById("receipt-status-section");
+  if (statusSection) statusSection.style.display = "none";
+
+  const button = bill.querySelector('button[onclick="downloadBillImage()"]');
+  const oldDisplay = button ? button.style.display : "";
+  if (button) button.style.display = "none";
+
+  showToast("กำลังสร้างไฟล์ภาพ…");
+
+  try {
+    const canvas = await html2canvas(bill, {
+      scale: 3,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: "#ffffff",
+      logging: false
+    });
+
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png", 1));
+    if (!blob) throw new Error("ไม่สามารถสร้าง PNG");
+
+    const fileName = `PotatoZaap_Bill_${activeOrder.id.replace("#", "")}.png`;
+
+    if (typeof window.showSaveFilePicker === "function") {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: fileName,
+        types: [{ description: "PNG Image", accept: { "image/png": [".png"] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      showToast("ดาวน์โหลดภาพเรียบร้อยแล้ว");
+      return;
+    }
+
+    const file = new File([blob], fileName, { type: "image/png" });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ title: "Potato Zaap", text: `บิล ${activeOrder.id}`, files: [file] });
+      showToast("ดาวน์โหลดภาพเรียบร้อยแล้ว");
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => { URL.revokeObjectURL(url); }, 5000);
+    showToast("ดาวน์โหลดภาพเรียบร้อยแล้ว");
+
+  } catch (error) {
+    if (error && error.name === "AbortError") {
+      showToast("ยกเลิกการบันทึกภาพแล้ว");
+    } else {
+      console.error("Save bill error:", error);
+      showToast("ไม่สามารถบันทึกภาพได้ กรุณาลองอีกครั้ง");
+    }
+  } finally {
+    if (statusSection) statusSection.style.display = "flex";
+    if (button) button.style.display = oldDisplay || "flex";
+  }
+}
+
+function escapeHTML(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function loadAvatar() {
+  try {
+    const avatar = localStorage.getItem("potato_zaap_avatar");
+    if (!avatar) return;
+    const header = document.getElementById("header-avatar");
+    const profile = document.getElementById("profile-modal-img");
+    if (header) header.src = avatar;
+    if (profile) profile.src = avatar;
+  } catch (err) {}
+}
+
+function updateAddressDisplay() {
+  const display = document.getElementById("display-address-title");
+  if (display) display.textContent = deliveryInfo.address;
+
+  const headerName = document.getElementById("header-name");
+  if (headerName) headerName.textContent = deliveryInfo.name;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadAppData();
+  loadAvatar();
+  updateAddressDisplay();
+  updateCartUI();
+  updateCardBadgesAll();
+  updateNotificationBadge();
+  renderHistory();
+  renderNotificationsPage();
+
+  if (activeOrder) {
+    renderActiveOrderView();
+  }
+
+  lucide.createIcons();
+  switchView("main");
+});
+  </script>
+ </body>
 </html>
